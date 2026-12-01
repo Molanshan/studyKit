@@ -12,8 +12,9 @@ import type {
   Tag,
   WrongQuestion,
 } from '../types'
-import { createId } from './utils'
+import { chunkArray, createId } from './utils'
 import { COLORS, QUESTION_VIEWS } from './constants'
+import { viewKeyOf } from './questionQuery'
 
 export class AppDB extends Dexie {
   documents!: Table<DocumentRecord, string>
@@ -35,6 +36,31 @@ export class AppDB extends Dexie {
       wrongQuestions: 'id, &questionId, lastWrongAt, masteredAt',
       sessions: 'id, updatedAt',
     })
+    // v2：为排序 / 相邻题查询补索引，并把历史数据里重复的 order 重新编号，
+    // 保证「上一题 / 下一题」和题目序号在有多次导入时仍然稳定。
+    this.version(2)
+      .stores({
+        questions:
+          'id, type, createdAt, updatedAt, favorite, status, difficulty, order, sourceDocumentId, *setIds, *tags',
+      })
+      .upgrade(async (tx) => {
+        const table = tx.table<Question, string>('questions')
+        const all = await table.toArray()
+        if (all.length === 0) return
+        const sorted = all.sort(
+          (a, b) =>
+            (a.order ?? 0) - (b.order ?? 0) ||
+            a.createdAt - b.createdAt ||
+            a.id.localeCompare(b.id),
+        )
+        const needsRenumber = sorted.some(
+          (question, index) =>
+            typeof question.order !== 'number' ||
+            (index > 0 && (sorted[index - 1].order ?? 0) === (question.order ?? 0)),
+        )
+        if (!needsRenumber) return
+        await table.bulkPut(sorted.map((question, index) => ({ ...question, order: index })))
+      })
   }
 }
 
@@ -71,31 +97,6 @@ export async function importQuestions(
   const questionIds: string[] = []
   let setId = options.set?.id
 
-  const questions: Question[] = drafts.map((draft, index) => {
-    const id = createId('q_')
-    questionIds.push(id)
-    return {
-      id,
-      type: draft.type,
-      multiple: draft.multiple,
-      content: draft.content,
-      options: draft.options,
-      answer: draft.answer,
-      explanation: draft.explanation,
-      tags: [],
-      setIds: [],
-      difficulty: draft.difficulty ?? 3,
-      favorite: false,
-      order: index,
-      blankCount: draft.blankCount,
-      status: draft.answer ? 'ok' : 'draft',
-      sourceDocumentId: documentId,
-      source: options.fileName ?? options.source,
-      createdAt: now,
-      updatedAt: now,
-    }
-  })
-
   await db.transaction('rw', db.documents, db.questions, db.questionSets, async () => {
     if (options.set?.name) {
       const existing = await db.questionSets.where('name').equals(options.set.name).first()
@@ -115,9 +116,35 @@ export async function importQuestions(
       }
     }
 
-    if (setId) {
-      for (const question of questions) question.setIds = [setId]
-    }
+    // order 在整个题库内递增，避免多次导入后出现重复值，
+    // 否则「上一题 / 下一题」按 order 索引查询时会跳过同序号的题目。
+    const last = await db.questions.orderBy('order').last()
+    const baseOrder = (last?.order ?? -1) + 1
+
+    const questions: Question[] = drafts.map((draft, index) => {
+      const id = createId('q_')
+      questionIds.push(id)
+      return {
+        id,
+        type: draft.type,
+        multiple: draft.multiple,
+        content: draft.content,
+        options: draft.options,
+        answer: draft.answer,
+        explanation: draft.explanation,
+        tags: [],
+        setIds: setId ? [setId] : [],
+        difficulty: draft.difficulty ?? 3,
+        favorite: false,
+        order: baseOrder + index,
+        blankCount: draft.blankCount,
+        status: draft.answer ? 'ok' : 'draft',
+        sourceDocumentId: documentId,
+        source: options.fileName ?? options.source,
+        createdAt: now,
+        updatedAt: now,
+      }
+    })
 
     await db.documents.add({
       id: documentId,
@@ -164,35 +191,43 @@ export async function updateSet(id: string, patch: Partial<QuestionSet>): Promis
 export async function deleteSet(id: string): Promise<void> {
   await db.transaction('rw', db.questionSets, db.questions, async () => {
     await db.questionSets.delete(id)
-    const questions = await db.questions.where('setIds').equals(id).toArray()
-    await db.questions.bulkPut(
-      questions.map((question) => ({
-        ...question,
-        setIds: question.setIds.filter((setId) => setId !== id),
-      })),
-    )
+    const keys = await db.questions.where('setIds').equals(id).primaryKeys()
+    for (const chunk of chunkArray(keys, 400)) {
+      const questions = await db.questions.bulkGet(chunk)
+      const updates = questions
+        .filter((question): question is Question => !!question)
+        .map((question) => ({
+          ...question,
+          setIds: question.setIds.filter((setId) => setId !== id),
+        }))
+      if (updates.length) await db.questions.bulkPut(updates)
+    }
   })
 }
 
 export async function addQuestionsToSet(questionIds: string[], setId: string): Promise<void> {
-  const questions = await db.questions.bulkGet(questionIds)
-  const updates = questions
-    .filter((question): question is Question => !!question)
-    .filter((question) => !question.setIds.includes(setId))
-    .map((question) => ({ ...question, setIds: [...question.setIds, setId], updatedAt: Date.now() }))
-  if (updates.length) await db.questions.bulkPut(updates)
+  for (const chunk of chunkArray(questionIds, 400)) {
+    const questions = await db.questions.bulkGet(chunk)
+    const updates = questions
+      .filter((question): question is Question => !!question)
+      .filter((question) => !question.setIds.includes(setId))
+      .map((question) => ({ ...question, setIds: [...question.setIds, setId], updatedAt: Date.now() }))
+    if (updates.length) await db.questions.bulkPut(updates)
+  }
 }
 
 export async function removeQuestionsFromSet(questionIds: string[], setId: string): Promise<void> {
-  const questions = await db.questions.bulkGet(questionIds)
-  const updates = questions
-    .filter((question): question is Question => !!question)
-    .map((question) => ({
-      ...question,
-      setIds: question.setIds.filter((id) => id !== setId),
-      updatedAt: Date.now(),
-    }))
-  if (updates.length) await db.questions.bulkPut(updates)
+  for (const chunk of chunkArray(questionIds, 400)) {
+    const questions = await db.questions.bulkGet(chunk)
+    const updates = questions
+      .filter((question): question is Question => !!question)
+      .map((question) => ({
+        ...question,
+        setIds: question.setIds.filter((id) => id !== setId),
+        updatedAt: Date.now(),
+      }))
+    if (updates.length) await db.questions.bulkPut(updates)
+  }
 }
 
 export async function toggleFavorite(id: string): Promise<void> {
@@ -219,35 +254,73 @@ export async function createQuestion(input: {
   setIds?: string[]
   tags?: string[]
 }): Promise<Question> {
-  const now = Date.now()
-  const all = await db.questions.toArray()
-  const maxOrder = all.reduce((max, item) => Math.max(max, item.order ?? 0), 0)
-  const question: Question = {
-    id: createId('q_'),
-    type: input.type,
-    multiple: input.multiple,
-    content: input.content,
-    options: input.options,
-    answer: input.answer,
-    explanation: input.explanation,
-    tags: input.tags ?? [],
-    setIds: input.setIds ?? [],
-    difficulty: input.difficulty ?? 3,
-    favorite: false,
-    order: maxOrder + 1,
-    blankCount: input.blankCount,
-    status: input.answer ? 'ok' : 'draft',
-    createdAt: now,
-    updatedAt: now,
+  return db.transaction('rw', db.questions, async () => {
+    const now = Date.now()
+    // order 已建索引，取最后一条即可，无需把整个题库读进内存。
+    const last = await db.questions.orderBy('order').last()
+    const question: Question = {
+      id: createId('q_'),
+      type: input.type,
+      multiple: input.multiple,
+      content: input.content,
+      options: input.options,
+      answer: input.answer,
+      explanation: input.explanation,
+      tags: input.tags ?? [],
+      setIds: input.setIds ?? [],
+      difficulty: input.difficulty ?? 3,
+      favorite: false,
+      order: (last?.order ?? -1) + 1,
+      blankCount: input.blankCount,
+      status: input.answer ? 'ok' : 'draft',
+      createdAt: now,
+      updatedAt: now,
+    }
+    await db.questions.add(question)
+    return question
+  })
+}
+
+/** 按给定顺序批量取题；自动分块，避免超大 id 列表拖慢 IndexedDB。 */
+export async function getQuestionsByIds(ids: string[]): Promise<Question[]> {
+  if (ids.length === 0) return []
+  const uniqueIds = Array.from(new Set(ids))
+  const chunks = await Promise.all(
+    chunkArray(uniqueIds, 400).map((chunk) => db.questions.bulkGet(chunk)),
+  )
+  const map = new Map<string, Question>()
+  for (const question of chunks.flat()) {
+    if (question) map.set(question.id, question)
   }
-  await db.questions.add(question)
-  return question
+  return uniqueIds.map((id) => map.get(id)).filter((question): question is Question => !!question)
+}
+
+export interface QuestionNeighbors {
+  previous: Question | null
+  next: Question | null
+}
+
+/** 使用 order 索引查找相邻题，避免详情页加载整个题库。 */
+export async function getQuestionNeighbors(order: number): Promise<QuestionNeighbors> {
+  const [previous, next] = await Promise.all([
+    db.questions.where('order').below(order).last(),
+    db.questions.where('order').above(order).first(),
+  ])
+  return { previous: previous ?? null, next: next ?? null }
+}
+
+/** 当前题之前有多少道题，用于显示「第 N 题」而不加载全表。 */
+export async function countQuestionsBefore(order: number): Promise<number> {
+  return db.questions.where('order').below(order).count()
 }
 
 export async function deleteQuestions(ids: string[]): Promise<void> {
+  if (ids.length === 0) return
   await db.transaction('rw', db.questions, db.wrongQuestions, async () => {
-    await db.questions.bulkDelete(ids)
-    await db.wrongQuestions.where('questionId').anyOf(ids).delete()
+    for (const chunk of chunkArray(ids, 400)) {
+      await db.questions.bulkDelete(chunk)
+      await db.wrongQuestions.where('questionId').anyOf(chunk).delete()
+    }
   })
 }
 
@@ -265,13 +338,17 @@ export async function updateTag(id: string, patch: Partial<Tag>): Promise<void> 
 export async function deleteTag(id: string): Promise<void> {
   await db.transaction('rw', db.tags, db.questions, async () => {
     await db.tags.delete(id)
-    const questions = await db.questions.where('tags').equals(id).toArray()
-    await db.questions.bulkPut(
-      questions.map((question) => ({
-        ...question,
-        tags: question.tags.filter((tagId) => tagId !== id),
-      })),
-    )
+    const keys = await db.questions.where('tags').equals(id).primaryKeys()
+    for (const chunk of chunkArray(keys, 400)) {
+      const questions = await db.questions.bulkGet(chunk)
+      const updates = questions
+        .filter((question): question is Question => !!question)
+        .map((question) => ({
+          ...question,
+          tags: question.tags.filter((tagId) => tagId !== id),
+        }))
+      if (updates.length) await db.questions.bulkPut(updates)
+    }
   })
 }
 
@@ -379,10 +456,73 @@ export async function exportBackup(): Promise<BackupData> {
   }
 }
 
+const QUESTION_TYPES: readonly QuestionType[] = ['choice', 'fill', 'judge', 'short', 'term']
+
+/**
+ * 备份可能来自旧版本或被手工编辑过，恢复前补齐缺省字段，
+ * 避免 undefined 进入题库检索和练习流程。
+ */
+function normalizeImportedQuestion(question: Question, now: number): Question {
+  const createdAt = typeof question.createdAt === 'number' ? question.createdAt : now
+  const options = (Array.isArray(question.options) ? question.options : []).filter(
+    (option) => !!option && typeof option.label === 'string' && typeof option.content === 'string',
+  )
+  const declaredType = QUESTION_TYPES.includes(question.type) ? question.type : 'short'
+  // 没有选项的选择题无法作答，降级成简答题，至少不会在练习页卡住。
+  const type: QuestionType =
+    declaredType === 'choice' && options.length === 0 ? 'short' : declaredType
+  const answer = question.answer ?? ''
+  return {
+    ...question,
+    type,
+    multiple: !!question.multiple,
+    content: question.content ?? '',
+    options,
+    answer,
+    explanation: question.explanation ?? '',
+    tags: Array.isArray(question.tags) ? question.tags : [],
+    setIds: Array.isArray(question.setIds) ? question.setIds : [],
+    difficulty: typeof question.difficulty === 'number' ? question.difficulty : 3,
+    favorite: !!question.favorite,
+    blankCount: typeof question.blankCount === 'number' ? question.blankCount : 0,
+    status: question.status ?? (answer ? 'ok' : 'draft'),
+    createdAt,
+    updatedAt: typeof question.updatedAt === 'number' ? question.updatedAt : createdAt,
+  }
+}
+
+function questionOrderComparator(a: Question, b: Question): number {
+  return (
+    (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER) ||
+    a.createdAt - b.createdAt ||
+    a.id.localeCompare(b.id)
+  )
+}
+
+/**
+ * 保证每道题都有唯一的 order：缺失或重复时按原有顺序重新编号。
+ * 合并导入后最容易出现两批题目共用同一段序号，需要在这里收敛。
+ */
+export async function ensureQuestionOrder(): Promise<void> {
+  const all = await db.questions.toArray()
+  if (all.length === 0) return
+  const hasMissing = all.some((question) => typeof question.order !== 'number')
+  const hasDuplicate = new Set(all.map((question) => question.order)).size !== all.length
+  if (!hasMissing && !hasDuplicate) return
+
+  const sorted = all.sort(questionOrderComparator)
+  const updates = sorted.map((question, index) => ({ ...question, order: index }))
+  for (const chunk of chunkArray(updates, 400)) {
+    await db.questions.bulkPut(chunk)
+  }
+}
+
 export async function importBackup(data: BackupData, mode: 'merge' | 'replace'): Promise<void> {
   if (!data || data.version !== 1) {
     throw new Error('备份文件版本不兼容')
   }
+  const now = Date.now()
+  const questions = (data.questions ?? []).map((question) => normalizeImportedQuestion(question, now))
   await db.transaction(
     'rw',
     [db.documents, db.questions, db.questionSets, db.tags, db.examRecords, db.wrongQuestions, db.sessions],
@@ -399,11 +539,15 @@ export async function importBackup(data: BackupData, mode: 'merge' | 'replace'):
         ])
       }
       await db.documents.bulkPut(data.documents ?? [])
-      await db.questions.bulkPut(data.questions ?? [])
+      for (const chunk of chunkArray(questions, 400)) {
+        await db.questions.bulkPut(chunk)
+      }
       await db.questionSets.bulkPut(data.questionSets ?? [])
       await db.tags.bulkPut(data.tags ?? [])
       await db.examRecords.bulkPut(data.examRecords ?? [])
       await db.wrongQuestions.bulkPut(data.wrongQuestions ?? [])
+      // 旧备份可能没有 order 字段，合并时也可能与本地序号冲突。
+      await ensureQuestionOrder()
     },
   )
 }
@@ -421,8 +565,7 @@ export async function clearAllData(): Promise<void> {
 }
 
 export function typeViewKey(question: Pick<Question, 'type' | 'multiple'>): string {
-  if (question.type !== 'choice') return question.type
-  return question.multiple ? 'multiple' : 'single'
+  return viewKeyOf(question)
 }
 
 export function typeViewMeta(question: Pick<Question, 'type' | 'multiple'>) {

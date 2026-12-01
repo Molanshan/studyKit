@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -13,17 +13,22 @@ import {
 } from 'lucide-react'
 import { db, addQuestionsToSet, createQuestion, createSet, deleteQuestions, updateQuestion } from '../lib/db'
 import { COLORS, QUESTION_VIEWS, SET_ICON_LABELS, SET_ICONS, difficultyMeta } from '../lib/constants'
+import {
+  QUESTION_PAGE_SIZE,
+  buildSearchIndex,
+  buildTagMap,
+  countBySet,
+  countByType,
+  countUnset,
+  filterQuestions,
+  sortQuestions,
+} from '../lib/questionQuery'
 import { useAppStore } from '../lib/store'
 import { truncate } from '../lib/utils'
 import { EmptyState, SetGlyph, Sheet, TypeBadge } from '../components/ui'
 import { QuestionEditor, toEditable, type EditableQuestion } from '../components/QuestionEditor'
 import { QuestionView } from '../components/QuestionView'
 import type { Question, QuestionSet, Tag } from '../types'
-
-function viewKeyOf(question: Pick<Question, 'type' | 'multiple'>): string {
-  if (question.type !== 'choice') return question.type
-  return question.multiple ? 'multiple' : 'single'
-}
 
 export function Library() {
   const navigate = useNavigate()
@@ -37,16 +42,13 @@ export function Library() {
   const tags = useLiveQuery(() => db.tags.toArray(), [], [] as Tag[])
   const wrongList = useLiveQuery(() => db.wrongQuestions.toArray(), [], [])
 
-  const allQuestions = questions ?? []
-  const allSets = sets ?? []
-
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
   const [setFilter, setSetFilter] = useState(params.get('set') ?? 'all')
   const [tagFilter, setTagFilter] = useState(params.get('tag') ?? 'all')
   const [sort, setSort] = useState<'new' | 'difficulty'>('new')
   const [quick, setQuick] = useState<'all' | 'favorite' | 'wrong'>('all')
-  const [visible, setVisible] = useState(60)
+  const [visible, setVisible] = useState(QUESTION_PAGE_SIZE)
   const [batchMode, setBatchMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [batchSetOpen, setBatchSetOpen] = useState(false)
@@ -66,10 +68,19 @@ export function Library() {
   const [draftTagIds, setDraftTagIds] = useState<string[]>([])
   const [viewing, setViewing] = useState<Question | null>(null)
 
+  const allQuestions = useMemo(() => questions ?? [], [questions])
+  const allSets = useMemo(() => sets ?? [], [sets])
+  const deferredQuery = useDeferredValue(query)
+
   const wrongIds = useMemo(
     () => new Set(wrongList.filter((item) => !item.masteredAt).map((item) => item.questionId)),
     [wrongList],
   )
+  const tagById = useMemo(() => buildTagMap(tags), [tags])
+
+  // 题库变化时才重建检索文本和排序结果；输入关键词时只做过滤，不再重复排序。
+  const searchIndex = useMemo(() => buildSearchIndex(allQuestions), [allQuestions])
+  const sortedQuestions = useMemo(() => sortQuestions(allQuestions, sort), [allQuestions, sort])
 
   const scopedQuestions = useMemo(() => {
     if (setFilter === 'all') return allQuestions
@@ -77,27 +88,10 @@ export function Library() {
     return allQuestions.filter((question) => question.setIds.includes(setFilter))
   }, [allQuestions, setFilter])
 
-  const counts = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const question of scopedQuestions) {
-      const key = viewKeyOf(question)
-      map.set(key, (map.get(key) ?? 0) + 1)
-    }
-    return map
-  }, [scopedQuestions])
-
-  const setCounts = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const question of allQuestions) {
-      for (const setId of question.setIds) map.set(setId, (map.get(setId) ?? 0) + 1)
-    }
-    return map
-  }, [allQuestions])
-
-  const unsetCount = useMemo(
-    () => allQuestions.filter((question) => question.setIds.length === 0).length,
-    [allQuestions],
-  )
+  const counts = useMemo(() => countByType(scopedQuestions), [scopedQuestions])
+  const setCounts = useMemo(() => countBySet(allQuestions), [allQuestions])
+  const unsetCount = useMemo(() => countUnset(allQuestions), [allQuestions])
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
 
   const activeSet = allSets.find((set) => set.id === setFilter)
   const hasFilter =
@@ -118,39 +112,32 @@ export function Library() {
     }
   }, [sets, setFilter])
 
-  const filtered = useMemo(() => {
-    const keyword = query.trim().toLowerCase()
-    return allQuestions
-      .filter((question) => {
-        if (setFilter === 'unset' && question.setIds.length > 0) return false
-        if (
-          setFilter !== 'all' &&
-          setFilter !== 'unset' &&
-          !question.setIds.includes(setFilter)
-        ) {
-          return false
-        }
-        if (typeFilter !== 'all' && viewKeyOf(question) !== typeFilter) return false
-        if (tagFilter !== 'all' && !question.tags.includes(tagFilter)) return false
-        if (quick === 'favorite' && !question.favorite) return false
-        if (quick === 'wrong' && !wrongIds.has(question.id)) return false
-        if (!keyword) return true
-        const haystack = [
-          question.content,
-          question.answer,
-          question.explanation,
-          ...question.options.map((option) => `${option.label} ${option.content}`),
-        ]
-          .join(' ')
-          .toLowerCase()
-        return haystack.includes(keyword)
-      })
-      .sort((a, b) =>
-        sort === 'difficulty'
-          ? (b.difficulty ?? 3) - (a.difficulty ?? 3) || b.createdAt - a.createdAt
-          : b.createdAt - a.createdAt,
-      )
-  }, [allQuestions, typeFilter, quick, query, wrongIds, setFilter, tagFilter, sort])
+  const filtered = useMemo(
+    () =>
+      filterQuestions(
+        sortedQuestions,
+        {
+          query: deferredQuery,
+          type: typeFilter,
+          set: setFilter,
+          tag: tagFilter,
+          favoriteOnly: quick === 'favorite',
+          wrongIds: quick === 'wrong' ? wrongIds : undefined,
+        },
+        searchIndex,
+      ),
+    [sortedQuestions, deferredQuery, typeFilter, setFilter, tagFilter, quick, wrongIds, searchIndex],
+  )
+
+  const visibleQuestions = useMemo(
+    () => filtered.slice(0, visible),
+    [filtered, visible],
+  )
+
+  // 切换筛选条件或排序后回到第一页，避免沿用上一次「加载更多」的高度。
+  useEffect(() => {
+    setVisible(QUESTION_PAGE_SIZE)
+  }, [query, typeFilter, setFilter, tagFilter, quick, sort])
 
   const resetFilters = () => {
     setQuery('')
@@ -617,18 +604,20 @@ export function Library() {
           ) : (
             <div className="card flush">
               <div className="list" style={{ padding: '0 14px' }}>
-                {filtered.slice(0, visible).map((question) => {
+                {visibleQuestions.map((question) => {
                   const difficulty = difficultyMeta(question.difficulty)
                   const difficultyColor = COLORS[difficulty.color]
-                  const questionTags = tags.filter((tag) => question.tags.includes(tag.id))
+                  const questionTags = question.tags
+                    .map((tagId) => tagById.get(tagId))
+                    .filter((tag): tag is Tag => !!tag)
                   return (
                     <button key={question.id} className="list-row" onClick={() => openQuestion(question)}>
                       {batchMode && (
                         <span
                           className="select-dot"
-                          data-on={selectedIds.includes(question.id)}
+                          data-on={selectedSet.has(question.id)}
                         >
-                          {selectedIds.includes(question.id) && <Check size={12} />}
+                          {selectedSet.has(question.id) && <Check size={12} />}
                         </span>
                       )}
                       <TypeBadge type={question.type} multiple={question.multiple} />
@@ -675,9 +664,12 @@ export function Library() {
             </div>
           )}
 
-          {filtered.length > visible && (
-            <button className="btn btn-block" onClick={() => setVisible((value) => value + 60)}>
-              加载更多（还剩 {filtered.length - visible} 题）
+          {filtered.length > visibleQuestions.length && (
+            <button
+              className="btn btn-block"
+              onClick={() => setVisible((value) => value + QUESTION_PAGE_SIZE)}
+            >
+              加载更多（还剩 {filtered.length - visibleQuestions.length} 题）
             </button>
           )}
         </>

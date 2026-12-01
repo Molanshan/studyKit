@@ -12,7 +12,8 @@
 - 练习模式：边答边看 / 答完再判，答题卡、自动下一题、续刷
 - 结果页逐题回顾，错题本支持标记掌握、重练
 - JSON 备份导出 / 合并导入 / 覆盖恢复
-- 移动端底部导航，PC 端侧边栏，深色模式与主题色
+- 移动端底部导航；桌面端以 480px 手机框居中展示
+- 奶油纸感 + 宋体标题 + 薄荷绿主色，支持主题色切换
 
 ## 开发
 
@@ -24,7 +25,7 @@ npm run dev
 打开 `http://127.0.0.1:5173/`。
 
 ```bash
-npm run test    # 解析与判分测试
+npm run test    # 解析、判分、查询层与数据层测试
 npm run build   # 类型检查 + 生产构建
 npm run preview # 预览 dist
 ```
@@ -63,3 +64,13 @@ D. 选项四
 - 题库、题集、错题、练习记录：Dexie / IndexedDB（数据库名 `tikit`）
 - 偏好设置：`localStorage`（键名 `tikit-settings`）
 - 清理浏览器站点数据会删除题库，请定期在「我的 → 导出备份」保存 JSON
+
+## 数据层约定
+
+- 题目筛选、排序、计数集中在 `src/lib/questionQuery.ts`，保持纯函数，方便单元测试和复用
+- 题库读写、索引和迁移集中在 `src/lib/db.ts`
+- `questions` 表索引包含 `order`、`difficulty`、`updatedAt`；题序由事务内全局递增分配，避免多次导入后重复
+- 大批量 id 的读取、删除、题集/标签操作统一走 `chunkArray` 分块，避免 IndexedDB 请求过大
+- 恢复备份时会补齐缺失字段，并收敛重复的 `order`；无选项的选择题会降级为简答题，避免练习页无法作答
+- 修改表结构时必须新增 Dexie `version(n)` 并在 `upgrade` 中迁移，不要直接改旧版本定义
+- 页面只负责展示和交互；新增筛选条件时优先扩展 `QuestionFilterOptions`，再补对应测试

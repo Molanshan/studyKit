@@ -17,8 +17,10 @@ import {
   X,
 } from 'lucide-react'
 import {
+  countQuestionsBefore,
   db,
   deleteQuestions,
+  getQuestionNeighbors,
   markMastered,
   removeWrong,
   saveSession,
@@ -44,7 +46,22 @@ export function QuestionDetail() {
   )
   const sets = useLiveQuery(() => db.questionSets.toArray(), [], [] as QuestionSet[])
   const tags = useLiveQuery(() => db.tags.toArray(), [], [] as Tag[])
-  const allQuestions = useLiveQuery(() => db.questions.toArray(), [], [] as Question[])
+  const position = useLiveQuery(
+    () =>
+      question && typeof question.order === 'number'
+        ? countQuestionsBefore(question.order)
+        : Promise.resolve(0),
+    [question?.id, question?.order],
+    0,
+  )
+  const neighbors = useLiveQuery(
+    () =>
+      question && typeof question.order === 'number'
+        ? getQuestionNeighbors(question.order)
+        : Promise.resolve({ previous: null, next: null }),
+    [question?.id, question?.order],
+    { previous: null as Question | null, next: null as Question | null },
+  )
   const wrong = useLiveQuery(
     async () => (id ? (await db.wrongQuestions.where('questionId').equals(id).first()) ?? null : null),
     [id],
@@ -89,11 +106,6 @@ export function QuestionDetail() {
     }
   }, [])
 
-  const ordered = useMemo(
-    () => [...allQuestions].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-    [allQuestions],
-  )
-
   const activeWrong = useMemo(
     () => (wrong && !wrong.masteredAt ? wrong : null),
     [wrong],
@@ -126,10 +138,8 @@ export function QuestionDetail() {
     )
   }
 
-  const position = ordered.findIndex((item) => item.id === question.id)
-  const prevQuestion = position > 0 ? ordered[position - 1] : null
-  const nextQuestion =
-    position >= 0 && position < ordered.length - 1 ? ordered[position + 1] : null
+  const previousQuestion = neighbors.previous
+  const nextQuestion = neighbors.next
 
   const openEditor = () => {
     setDraft(toEditable(question))
@@ -247,7 +257,7 @@ export function QuestionDetail() {
       <header className="page-head">
         <div>
           <p className="eyebrow">题目详情</p>
-          <h1>第 {position >= 0 ? position + 1 : (question.order ?? 0) + 1} 题</h1>
+          <h1>第 {position + 1} 题</h1>
         </div>
         <button className="btn btn-ghost btn-icon" onClick={() => navigate(-1)} aria-label="返回">
           <ArrowLeft size={18} />
@@ -410,8 +420,8 @@ export function QuestionDetail() {
       <div className="grid-2">
         <button
           className="btn"
-          disabled={!prevQuestion}
-          onClick={() => prevQuestion && navigate(`/question/${prevQuestion.id}`)}
+          disabled={!previousQuestion}
+          onClick={() => previousQuestion && navigate(`/question/${previousQuestion.id}`)}
         >
           <ChevronLeft size={16} />
           上一题

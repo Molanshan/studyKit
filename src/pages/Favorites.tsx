@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Heart, Play, Search, Star } from 'lucide-react'
 import { db, saveSession, toggleFavorite } from '../lib/db'
+import { buildSearchIndex, filterQuestions } from '../lib/questionQuery'
 import { useAppStore } from '../lib/store'
 import { createId, truncate } from '../lib/utils'
 import { EmptyState, TypeBadge } from '../components/ui'
@@ -13,21 +14,22 @@ export function Favorites() {
   const showToast = useAppStore((state) => state.showToast)
   const [query, setQuery] = useState('')
 
-  const questions = useLiveQuery(() => db.questions.toArray(), [], [] as Question[])
+  const questions = useLiveQuery(
+    () => db.questions.toCollection().filter((question) => question.favorite).toArray(),
+    [],
+    [] as Question[],
+  )
+  const deferredQuery = useDeferredValue(query)
 
-  const favorites = useMemo(() => {
-    const keyword = query.trim().toLowerCase()
-    return questions
-      .filter((question) => question.favorite)
-      .filter((question) => {
-        if (!keyword) return true
-        return [question.content, question.answer, question.explanation]
-          .join(' ')
-          .toLowerCase()
-          .includes(keyword)
-      })
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-  }, [questions, query])
+  const sorted = useMemo(
+    () => [...questions].sort((a, b) => b.updatedAt - a.updatedAt),
+    [questions],
+  )
+  const searchIndex = useMemo(() => buildSearchIndex(sorted), [sorted])
+  const favorites = useMemo(
+    () => filterQuestions(sorted, { query: deferredQuery }, searchIndex),
+    [sorted, deferredQuery, searchIndex],
+  )
 
   const startPractice = async () => {
     if (favorites.length === 0) return

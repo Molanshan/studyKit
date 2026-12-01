@@ -11,7 +11,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react'
-import { db, clearWrong, markMastered, removeWrong, typeViewKey } from '../lib/db'
+import { db, clearWrong, getQuestionsByIds, markMastered, removeWrong, typeViewKey } from '../lib/db'
 import { useAppStore } from '../lib/store'
 import { blankAnswers } from '../lib/scoring'
 import { formatRelative, truncate } from '../lib/utils'
@@ -44,8 +44,15 @@ export function Wrong() {
   const navigate = useNavigate()
   const showToast = useAppStore((state) => state.showToast)
 
-  const wrongList = useLiveQuery(() => db.wrongQuestions.toArray(), [], [] as WrongQuestion[])
-  const questions = useLiveQuery(() => db.questions.toArray(), [], [] as Question[])
+  const { wrongList, questions } = useLiveQuery(
+    async () => {
+      const list = await db.wrongQuestions.toArray()
+      const items = await getQuestionsByIds(list.map((item) => item.questionId))
+      return { wrongList: list, questions: items }
+    },
+    [],
+    { wrongList: [] as WrongQuestion[], questions: [] as Question[] },
+  )
 
   const [filter, setFilter] = useState<Filter>('active')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})

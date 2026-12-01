@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, ChevronDown, RotateCcw, X } from 'lucide-react'
-import { db, saveSession } from '../lib/db'
+import { db, getQuestionsByIds, saveSession } from '../lib/db'
 import { useAppStore } from '../lib/store'
 import { blankAnswers } from '../lib/scoring'
 import { createId, formatDuration } from '../lib/utils'
@@ -48,10 +48,7 @@ export function Result() {
   const questions = useLiveQuery(
     async () => {
       if (!record) return []
-      const items = await db.questions.bulkGet(record.questionIds)
-      return record.questionIds
-        .map((questionId) => items.find((item) => item?.id === questionId))
-        .filter((item): item is Question => !!item)
+      return getQuestionsByIds(record.questionIds)
     },
     [record?.id],
     [] as Question[],

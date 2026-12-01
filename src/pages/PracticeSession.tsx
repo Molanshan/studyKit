@@ -10,7 +10,7 @@ import {
   Star,
   X,
 } from 'lucide-react'
-import { db, clearSession, finishExam, saveSession, toggleFavorite } from '../lib/db'
+import { db, clearSession, finishExam, getQuestionsByIds, saveSession, toggleFavorite } from '../lib/db'
 import { useAppStore } from '../lib/store'
 import { answerLetters, blankAnswers, gradeQuestion, scoreLabel } from '../lib/scoring'
 import { Sheet, TypeBadge } from '../components/ui'
@@ -49,10 +49,7 @@ export function PracticeSession() {
   const questions = useLiveQuery(
     async () => {
       if (!session) return []
-      const items = await db.questions.bulkGet(session.questionIds)
-      return session.questionIds
-        .map((id) => items.find((item) => item?.id === id))
-        .filter((item): item is Question => !!item)
+      return getQuestionsByIds(session.questionIds)
     },
     [session?.id],
     [] as Question[],

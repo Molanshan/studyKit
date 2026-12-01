@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Pencil, Plus, Tags as TagsIcon, Trash2 } from 'lucide-react'
@@ -6,14 +6,26 @@ import { createTag, db, deleteTag, updateTag } from '../lib/db'
 import { COLORS, THEME_COLORS } from '../lib/constants'
 import { useAppStore } from '../lib/store'
 import { EmptyState, Sheet } from '../components/ui'
-import type { Question, Tag } from '../types'
+import type { Tag } from '../types'
 
 export function Tags() {
   const navigate = useNavigate()
   const showToast = useAppStore((state) => state.showToast)
 
-  const tags = useLiveQuery(() => db.tags.toArray(), [], [] as Tag[])
-  const questions = useLiveQuery(() => db.questions.toArray(), [], [] as Question[])
+  const { tags, counts } = useLiveQuery(
+    async () => {
+      const list = await db.tags.toArray()
+      const countMap = new Map<string, number>()
+      await Promise.all(
+        list.map(async (tag) => {
+          countMap.set(tag.id, await db.questions.where('tags').equals(tag.id).count())
+        }),
+      )
+      return { tags: list, counts: countMap }
+    },
+    [],
+    { tags: [] as Tag[], counts: new Map<string, number>() },
+  )
 
   const [name, setName] = useState('')
   const [color, setColor] = useState<Tag['color']>('mint')
@@ -21,14 +33,6 @@ export function Tags() {
   const [editName, setEditName] = useState('')
   const [editColor, setEditColor] = useState<Tag['color']>('mint')
   const [deleting, setDeleting] = useState<Tag | null>(null)
-
-  const counts = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const question of questions) {
-      for (const tagId of question.tags) map.set(tagId, (map.get(tagId) ?? 0) + 1)
-    }
-    return map
-  }, [questions])
 
   const submitCreate = async () => {
     const value = name.trim()

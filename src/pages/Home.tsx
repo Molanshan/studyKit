@@ -20,23 +20,34 @@ export function Home() {
   const navigate = useNavigate()
   const showToast = useAppStore((state) => state.showToast)
 
-  const questions = useLiveQuery(() => db.questions.toArray(), [], undefined)
-  const wrong = useLiveQuery(() => db.wrongQuestions.filter((item) => !item.masteredAt).toArray(), [], [])
-  const sets = useLiveQuery(() => db.questionSets.orderBy('sortOrder').reverse().toArray(), [], undefined)
+  const totalQuery = useLiveQuery(() => db.questions.count(), [], undefined)
+  const recent = useLiveQuery(() => db.questions.orderBy('createdAt').last(), [])
+  const wrong = useLiveQuery(
+    () => db.wrongQuestions.filter((item) => !item.masteredAt).toArray(),
+    [],
+    [],
+  )
+  const recentSetsQuery = useLiveQuery(
+    async () => {
+      const sets = await db.questionSets.orderBy('sortOrder').reverse().toArray()
+      return Promise.all(
+        sets.slice(0, 3).map(async (set) => ({
+          ...set,
+          count: await db.questions.where('setIds').equals(set.id).count(),
+        })),
+      )
+    },
+    [],
+    undefined,
+  )
   const session = useLiveQuery(() => db.sessions.orderBy('updatedAt').last(), [], undefined)
   const exams = useLiveQuery(() => db.examRecords.toArray(), [], [])
 
-  const total = questions?.length ?? 0
-  const allSets = sets ?? []
+  const total = totalQuery ?? 0
+  const allSets = recentSetsQuery ?? []
   const averageScore = exams.length
     ? Math.round(exams.reduce((sum, exam) => sum + exam.score, 0) / exams.length)
     : 0
-  const recent = [...(questions ?? [])].sort((a, b) => b.createdAt - a.createdAt)[0]
-
-  const counts = new Map<string, number>()
-  for (const question of questions ?? []) {
-    for (const setId of question.setIds) counts.set(setId, (counts.get(setId) ?? 0) + 1)
-  }
 
   const loadDemo = async () => {
     const existing = await db.questionSets.where('name').equals('示例题库').first()
@@ -55,7 +66,7 @@ export function Home() {
     navigate('/library')
   }
 
-  if (questions === undefined || sets === undefined) {
+  if (totalQuery === undefined || recentSetsQuery === undefined) {
     return (
       <div className="page">
         <header className="page-head">
@@ -238,7 +249,7 @@ export function Home() {
                     </div>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: 14 }}>{set.name}</div>
-                      <div className="tiny">{counts.get(set.id) ?? 0} 道题</div>
+                      <div className="tiny">{set.count} 道题</div>
                     </div>
                   </div>
                   <ArrowRight size={17} color="var(--ink-3)" />

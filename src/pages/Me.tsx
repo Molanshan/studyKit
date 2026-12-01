@@ -43,10 +43,15 @@ export function Me() {
   const updateSettings = useAppStore((state) => state.updateSettings)
   const showToast = useAppStore((state) => state.showToast)
 
-  const questions = useLiveQuery(() => db.questions.toArray(), [], [])
+  const questionCount = useLiveQuery(() => db.questions.count(), [], 0)
+  const favoriteCount = useLiveQuery(
+    () => db.questions.toCollection().filter((question) => question.favorite).count(),
+    [],
+    0,
+  )
   const wrongList = useLiveQuery(() => db.wrongQuestions.toArray(), [], [])
   const exams = useLiveQuery(() => db.examRecords.orderBy('finishedAt').reverse().toArray(), [], [])
-  const documents = useLiveQuery(() => db.documents.toArray(), [], [])
+  const documentCount = useLiveQuery(() => db.documents.count(), [], 0)
 
   const fileInput = useRef<HTMLInputElement>(null)
   const avatarInput = useRef<HTMLInputElement>(null)
@@ -57,14 +62,13 @@ export function Me() {
   const [profileName, setProfileName] = useState('')
 
   const stats = useMemo(() => {
-    const favorite = questions.filter((question) => question.favorite).length
     const mastered = wrongList.filter((item) => !!item.masteredAt).length
     const activeWrong = wrongList.filter((item) => !item.masteredAt).length
     const average = exams.length
       ? Math.round(exams.reduce((sum, exam) => sum + exam.score, 0) / exams.length)
       : 0
-    return { favorite, mastered, activeWrong, average }
-  }, [questions, wrongList, exams])
+    return { favorite: favoriteCount, mastered, activeWrong, average }
+  }, [favoriteCount, wrongList, exams])
 
   const pickAvatar = (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -88,9 +92,9 @@ export function Me() {
     const text = [
       `${APP_NAME} v${APP_VERSION}`,
       `时间：${new Date().toLocaleString()}`,
-      `题目：${questions.length} 道`,
+      `题目：${questionCount} 道`,
       `练习记录：${exams.length} 次`,
-      `导入记录：${documents.length} 次`,
+      `导入记录：${documentCount} 次`,
       `浏览器：${navigator.userAgent}`,
       `语言：${navigator.language}`,
     ].join('\n')
@@ -194,7 +198,7 @@ export function Me() {
           <div className="grow">
             <div style={{ fontWeight: 800, fontSize: 16 }}>{nickname}</div>
             <div className="tiny">
-              {questions.length} 道题 · {exams.length} 次练习 · {stats.favorite} 道收藏
+              {questionCount} 道题 · {exams.length} 次练习 · {stats.favorite} 道收藏
             </div>
           </div>
           <button
@@ -229,7 +233,7 @@ export function Me() {
 
       <div className="stat-grid">
         <div className="stat">
-          <strong>{questions.length}</strong>
+          <strong>{questionCount}</strong>
           <span>题目</span>
         </div>
         <div className="stat">
@@ -245,7 +249,7 @@ export function Me() {
       <div className="card">
         <div className="card-head">
           <h3>数据备份</h3>
-          <span className="badge">{questions.length} 题</span>
+          <span className="badge">{questionCount} 题</span>
         </div>
         <p className="tiny" style={{ marginBottom: 12 }}>
           备份包含题库、题集、错题与练习记录。换手机或清理浏览器前先导出一份。
@@ -274,7 +278,7 @@ export function Me() {
         <div className="row" style={{ gap: 6, marginTop: 12 }}>
           <FileJson size={14} color="var(--ink-3)" />
           <span className="tiny">
-            共 {documents.length} 次导入 · {exams.length} 次练习
+            共 {documentCount} 次导入 · {exams.length} 次练习
           </span>
         </div>
       </div>

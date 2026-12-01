@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { db, saveSession } from '../lib/db'
 import { EXAM_DURATIONS, QUESTION_VIEWS } from '../lib/constants'
+import { countBySet, countByType, countFavorites, viewKeyOf } from '../lib/questionQuery'
 import { useAppStore } from '../lib/store'
 import { createId, formatDateTime, shuffle } from '../lib/utils'
 import { EmptyState, TypeBadge } from '../components/ui'
@@ -28,11 +29,6 @@ type PoolKind = 'all' | 'wrong' | 'favorite' | 'type' | 'set'
 interface PoolSource {
   kind: PoolKind
   value?: string
-}
-
-function viewKeyOf(question: Question): string {
-  if (question.type !== 'choice') return question.type
-  return question.multiple ? 'multiple' : 'single'
 }
 
 function parseSource(raw: string | null): PoolSource {
@@ -92,23 +88,34 @@ export function PracticeHub() {
   }, [questions, source, activeWrongIds])
 
   const available = useMemo(() => {
-    const map: Record<string, number> = {}
-    for (const view of QUESTION_VIEWS) map[view.key] = 0
+    const counts = countByType(pool)
+    for (const view of QUESTION_VIEWS) {
+      if (!counts.has(view.key)) counts.set(view.key, 0)
+    }
+    return counts
+  }, [pool])
+
+  const poolByView = useMemo(() => {
+    const grouped = new Map<string, Question[]>()
     for (const question of pool) {
       const key = viewKeyOf(question)
-      map[key] = (map[key] ?? 0) + 1
+      const list = grouped.get(key)
+      if (list) list.push(question)
+      else grouped.set(key, [question])
     }
-    return map
+    return grouped
   }, [pool])
+
+  const questionCountBySet = useMemo(() => countBySet(questions), [questions])
+  const favoriteCount = useMemo(() => countFavorites(questions), [questions])
 
   // 切换题库来源时默认全选，用户再按题型增减
   useEffect(() => {
-    setCounts({ ...available })
+    setCounts(Object.fromEntries(available))
   }, [available])
 
   const total = QUESTION_VIEWS.reduce((sum, view) => sum + (counts[view.key] ?? 0), 0)
   const activeWrong = activeWrongIds.size
-  const favoriteCount = questions.filter((question) => question.favorite).length
 
   const sourceLabel = useMemo(() => {
     switch (source.kind) {
@@ -133,7 +140,7 @@ export function PracticeHub() {
         : source.kind
 
   const setCount = (key: string, value: number) => {
-    const max = available[key] ?? 0
+    const max = available.get(key) ?? 0
     const safe = Math.floor(Number.isFinite(value) ? value : 0)
     setCounts((previous) => ({ ...previous, [key]: Math.max(0, Math.min(max, safe)) }))
   }
@@ -147,7 +154,7 @@ export function PracticeHub() {
     for (const view of QUESTION_VIEWS) {
       const want = counts[view.key] ?? 0
       if (want <= 0) continue
-      const list = shuffle(pool.filter((question) => viewKeyOf(question) === view.key))
+      const list = shuffle(poolByView.get(view.key) ?? [])
       picked.push(...list.slice(0, want).map((question) => question.id))
     }
     const session: PracticeSession = {
@@ -276,7 +283,7 @@ export function PracticeHub() {
             )}
             {sets.map((set) => (
               <option key={set.id} value={set.id}>
-                {set.name}（{questions.filter((question) => question.setIds.includes(set.id)).length}）
+                {set.name}（{questionCountBySet.get(set.id) ?? 0}）
               </option>
             ))}
           </select>
@@ -305,7 +312,7 @@ export function PracticeHub() {
             </div>
             <div className="stack" style={{ gap: 4 }}>
               {QUESTION_VIEWS.map((view) => {
-                const max = available[view.key] ?? 0
+                const max = available.get(view.key) ?? 0
                 if (max === 0) return null
                 const value = counts[view.key] ?? 0
                 return (
@@ -342,7 +349,7 @@ export function PracticeHub() {
               })}
             </div>
             <div className="row" style={{ gap: 8, marginTop: 12 }}>
-              <button className="btn btn-ghost btn-sm" onClick={() => setCounts({ ...available })}>
+              <button className="btn btn-ghost btn-sm" onClick={() => setCounts(Object.fromEntries(available))}>
                 全选
               </button>
               <button

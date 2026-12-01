@@ -1,6 +1,18 @@
 import { COLORS } from './constants'
 import type { ThemeColor } from '../types'
 
+/** 把数组切成固定大小的块，避免一次性把超大 id 列表交给 IndexedDB。 */
+export function chunkArray<T>(items: readonly T[], size: number): T[][] {
+  if (!Number.isFinite(size) || size <= 0) {
+    throw new Error('chunkArray: size must be a positive number')
+  }
+  const chunks: T[][] = []
+  for (let index = 0; index < items.length; index += size) {
+    chunks.push(items.slice(index, index + size))
+  }
+  return chunks
+}
+
 export function createId(prefix = ''): string {
   const value =
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
