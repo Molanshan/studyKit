@@ -1,5 +1,5 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { QUESTION_VIEWS } from '../lib/constants'
+import { DIFFICULTIES, QUESTION_VIEWS } from '../lib/constants'
 import type { QuestionOption, QuestionType } from '../types'
 
 export interface EditableQuestion {
@@ -10,6 +10,7 @@ export interface EditableQuestion {
   answer: string
   explanation: string
   blankCount: number
+  difficulty: number
 }
 
 export function toEditable(source: {
@@ -20,6 +21,7 @@ export function toEditable(source: {
   answer: string
   explanation: string
   blankCount: number
+  difficulty?: number
 }): EditableQuestion {
   return {
     type: source.type,
@@ -29,6 +31,7 @@ export function toEditable(source: {
     answer: source.answer,
     explanation: source.explanation,
     blankCount: source.blankCount,
+    difficulty: source.difficulty ?? 3,
   }
 }
 
@@ -182,6 +185,22 @@ export function QuestionEditor({
           onChange={(event) => patch({ explanation: event.target.value })}
           placeholder="补充说明、考点提示"
         />
+      </div>
+
+      <div className="field">
+        <label>难度</label>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {DIFFICULTIES.map((item) => (
+            <button
+              key={item.value}
+              className="chip"
+              data-active={value.difficulty === item.value}
+              onClick={() => patch({ difficulty: item.value })}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   )

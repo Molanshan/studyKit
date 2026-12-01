@@ -6,7 +6,7 @@ import { db, deleteSet, removeQuestionsFromSet, updateSet } from '../lib/db'
 import { COLORS } from '../lib/constants'
 import { useAppStore } from '../lib/store'
 import { truncate } from '../lib/utils'
-import { EmptyState, Sheet, TypeBadge } from '../components/ui'
+import { EmptyState, SetGlyph, Sheet, TypeBadge } from '../components/ui'
 import { QuestionView } from '../components/QuestionView'
 import type { Question } from '../types'
 
@@ -27,6 +27,7 @@ export function SetDetail() {
     [id],
     undefined,
   )
+  const tags = useLiveQuery(() => db.tags.toArray(), [], [])
 
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState('')
@@ -75,7 +76,10 @@ export function SetDetail() {
           </button>
           <div>
             <p className="eyebrow">题集</p>
-            <h1 style={{ fontSize: 22 }}>{set.name}</h1>
+            <h1 style={{ fontSize: 22, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <SetGlyph icon={set.icon} size={20} />
+              {set.name}
+            </h1>
           </div>
         </div>
         <div className="row" style={{ gap: 6 }}>
@@ -266,7 +270,7 @@ export function SetDetail() {
           </button>
         }
       >
-        {viewing && <QuestionView question={viewing} sets={[set]} />}
+        {viewing && <QuestionView question={viewing} sets={[set]} tags={tags} />}
       </Sheet>
 
       <Link to="/library" className="btn btn-ghost btn-block">

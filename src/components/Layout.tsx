@@ -1,12 +1,12 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { BookX, Home, LibraryBig, Plus, UserRound } from 'lucide-react'
+import { Home, LibraryBig, Play, Plus, UserRound } from 'lucide-react'
 import { APP_LOGO, APP_NAME, APP_TAGLINE } from '../lib/constants'
 import { useAppStore } from '../lib/store'
 
 const NAV = [
   { to: '/', label: '首页', icon: Home },
   { to: '/library', label: '题库', icon: LibraryBig },
-  { to: '/wrong', label: '错题', icon: BookX },
+  { to: '/practice', label: '练题', icon: Play },
   { to: '/me', label: '我的', icon: UserRound },
 ]
 

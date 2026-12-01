@@ -29,6 +29,12 @@ export interface QuestionOption {
   content: string
 }
 
+export interface QuestionAnnotation {
+  start: number
+  end: number
+  type: 'highlight' | 'underline'
+}
+
 export interface Question {
   id: string
   type: QuestionType
@@ -40,6 +46,12 @@ export interface Question {
   explanation: string
   tags: string[]
   setIds: string[]
+  /** 1 简单 → 5 困难，旧数据缺省按 3 处理 */
+  difficulty?: number
+  /** 本机笔记 / 标注，可为空 */
+  note?: string
+  /** 题干文字标注，按 content 的字符偏移保存 */
+  annotations?: QuestionAnnotation[]
   favorite: boolean
   order: number
   /** 填空题空数，用于逐空给分 */
@@ -125,6 +137,7 @@ export interface ParsedQuestion {
   answer: string
   explanation: string
   blankCount: number
+  difficulty?: number
   confidence: number
   issues: ParseIssue[]
   raw: string
@@ -191,6 +204,10 @@ export interface Settings {
   partialFill: boolean
   defaultCount: number
   fontSize: number
+  /** 本机昵称，可为空 */
+  nickname?: string
+  /** 头像 data URL，可为空 */
+  avatar?: string
 }
 
 export interface BackupData {

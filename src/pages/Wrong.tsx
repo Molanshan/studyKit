@@ -11,7 +11,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react'
-import { db, clearWrong, markMastered, removeWrong } from '../lib/db'
+import { db, clearWrong, markMastered, removeWrong, typeViewKey } from '../lib/db'
 import { useAppStore } from '../lib/store'
 import { blankAnswers } from '../lib/scoring'
 import { formatRelative, truncate } from '../lib/utils'
@@ -226,7 +226,7 @@ export function Wrong() {
                       </button>
                       <button
                         className="btn btn-ghost btn-sm"
-                        onClick={() => navigate(`/practice?source=type:${question.type}`)}
+                        onClick={() => navigate(`/practice?source=type:${typeViewKey(question)}`)}
                       >
                         <RotateCcw size={14} />
                         练同类题

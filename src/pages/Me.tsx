@@ -2,20 +2,28 @@ import { useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate } from 'react-router-dom'
 import {
+  BookX,
   Bug,
+  Camera,
   ChevronRight,
+  Copy,
   Database,
   Download,
   FileJson,
+  Heart,
   Info,
+  MessageCircle,
   Moon,
   Palette,
+  Pencil,
   RotateCcw,
   Settings2,
   ShieldCheck,
   Sparkles,
+  Tags as TagsIcon,
   Trash2,
   Upload,
+  UserRound,
 } from 'lucide-react'
 import {
   clearAllData,
@@ -32,6 +40,7 @@ import type { BackupData } from '../types'
 export function Me() {
   const navigate = useNavigate()
   const settings = useAppStore((state) => state.settings)
+  const updateSettings = useAppStore((state) => state.updateSettings)
   const showToast = useAppStore((state) => state.showToast)
 
   const questions = useLiveQuery(() => db.questions.toArray(), [], [])
@@ -40,9 +49,12 @@ export function Me() {
   const documents = useLiveQuery(() => db.documents.toArray(), [], [])
 
   const fileInput = useRef<HTMLInputElement>(null)
+  const avatarInput = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<BackupData | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [profileName, setProfileName] = useState('')
 
   const stats = useMemo(() => {
     const favorite = questions.filter((question) => question.favorite).length
@@ -53,6 +65,42 @@ export function Me() {
       : 0
     return { favorite, mastered, activeWrong, average }
   }, [questions, wrongList, exams])
+
+  const pickAvatar = (file: File) => {
+    if (!file.type.startsWith('image/')) {
+      showToast('请选择图片文件', 'error')
+      return
+    }
+    if (file.size > 500 * 1024) {
+      showToast('图片不能超过 500KB', 'error')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      updateSettings({ avatar: String(reader.result ?? '') })
+      showToast('头像已更新', 'success')
+    }
+    reader.onerror = () => showToast('读取图片失败', 'error')
+    reader.readAsDataURL(file)
+  }
+
+  const copyDiagnostics = async () => {
+    const text = [
+      `${APP_NAME} v${APP_VERSION}`,
+      `时间：${new Date().toLocaleString()}`,
+      `题目：${questions.length} 道`,
+      `练习记录：${exams.length} 次`,
+      `导入记录：${documents.length} 次`,
+      `浏览器：${navigator.userAgent}`,
+      `语言：${navigator.language}`,
+    ].join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      showToast('诊断信息已复制', 'success')
+    } catch {
+      showToast('复制失败，请手动截图反馈', 'error')
+    }
+  }
 
   const doExport = async () => {
     setBusy(true)
@@ -100,6 +148,7 @@ export function Me() {
   }
 
   const accent = COLORS[settings.accent] ?? COLORS.sky
+  const nickname = settings.nickname?.trim() || '本机用户'
 
   return (
     <div className="page">
@@ -116,6 +165,50 @@ export function Me() {
           style={{ borderRadius: 12, objectFit: 'cover' }}
         />
       </header>
+
+      <div className="card">
+        <div className="row" style={{ gap: 14 }}>
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: '50%',
+              overflow: 'hidden',
+              background: accent.bg,
+              color: accent.text,
+              display: 'grid',
+              placeItems: 'center',
+              flex: '0 0 56px',
+            }}
+          >
+            {settings.avatar ? (
+              <img
+                src={settings.avatar}
+                alt={nickname}
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            ) : (
+              <UserRound size={26} />
+            )}
+          </div>
+          <div className="grow">
+            <div style={{ fontWeight: 800, fontSize: 16 }}>{nickname}</div>
+            <div className="tiny">
+              {questions.length} 道题 · {exams.length} 次练习 · {stats.favorite} 道收藏
+            </div>
+          </div>
+          <button
+            className="btn btn-soft btn-sm"
+            onClick={() => {
+              setProfileName(settings.nickname ?? '')
+              setEditingProfile(true)
+            }}
+          >
+            <Pencil size={14} />
+            编辑
+          </button>
+        </div>
+      </div>
 
       <div className="card" style={{ background: accent.bg, borderColor: accent.border }}>
         <div className="row" style={{ gap: 14 }}>
@@ -144,8 +237,8 @@ export function Me() {
           <span>错题待复习</span>
         </div>
         <div className="stat">
-          <strong>{stats.average || '—'}</strong>
-          <span>{stats.average ? '平均得分率' : '还没练习'}</span>
+          <strong>{exams.length > 0 ? stats.average : '—'}</strong>
+          <span>{exams.length > 0 ? '平均得分率' : '还没练习'}</span>
         </div>
       </div>
 
@@ -230,19 +323,61 @@ export function Me() {
             <Sparkles size={18} color="var(--ink-2)" />
             <div className="grow">
               <div className="title" style={{ fontWeight: 600 }}>
-                重新导入示例题库
+                导入更多题目
               </div>
-              <div className="tiny">用 9 道示例题体验完整流程</div>
+              <div className="tiny">docx / txt / pdf，或手动添加</div>
             </div>
             <ChevronRight size={16} color="var(--ink-3)" />
           </button>
         </div>
       </div>
 
+      <div className="card flush">
+        <div style={{ padding: '14px 16px' }}>
+          <h3 style={{ fontSize: 15 }}>学习工具</h3>
+        </div>
+        <div className="list" style={{ padding: '0 16px' }}>
+          <Link className="list-row" to="/wrong">
+            <BookX size={18} color="var(--ink-2)" />
+            <div className="grow">
+              <div className="title" style={{ fontWeight: 600 }}>
+                错题本
+              </div>
+              <div className="tiny">{stats.activeWrong} 道待复习 · {stats.mastered} 道已掌握</div>
+            </div>
+            <ChevronRight size={16} color="var(--ink-3)" />
+          </Link>
+          <Link className="list-row" to="/favorites">
+            <Heart size={18} color="var(--ink-2)" />
+            <div className="grow">
+              <div className="title" style={{ fontWeight: 600 }}>
+                收藏夹
+              </div>
+              <div className="tiny">{stats.favorite} 道重点题</div>
+            </div>
+            <ChevronRight size={16} color="var(--ink-3)" />
+          </Link>
+          <Link className="list-row" to="/tags">
+            <TagsIcon size={18} color="var(--ink-2)" />
+            <div className="grow">
+              <div className="title" style={{ fontWeight: 600 }}>
+                标签管理
+              </div>
+              <div className="tiny">跨题集标记高频考点与易错题</div>
+            </div>
+            <ChevronRight size={16} color="var(--ink-3)" />
+          </Link>
+        </div>
+      </div>
+
       <div className="card">
         <div className="card-head">
           <h3>最近练习</h3>
-          {exams.length > 0 && <span className="tiny">共 {exams.length} 次</span>}
+          {exams.length > 0 && (
+            <Link to="/history" className="tiny">
+              查看全部
+            </Link>
+          )}
         </div>
         {exams.length === 0 ? (
           <p className="muted" style={{ fontSize: 13.5 }}>
@@ -297,6 +432,42 @@ export function Me() {
             清空
           </button>
         </div>
+        <div
+          className="row-between"
+          style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }}
+        >
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 13.5 }}>清理进行中的练习</div>
+            <div className="tiny">只清除未完成的练习进度，不影响题目和记录</div>
+          </div>
+          <button
+            className="btn btn-sm"
+            onClick={async () => {
+              await db.sessions.clear()
+              showToast('已清理进行中的练习', 'success')
+            }}
+          >
+            清理缓存
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head">
+          <h3>关于与反馈</h3>
+          <span className="badge">v{APP_VERSION}</span>
+        </div>
+        <p className="tiny" style={{ marginBottom: 12 }}>
+          {APP_NAME} 是完全离线的本地应用，没有账号与服务器。遇到解析或显示问题，可以复制诊断信息，连同截图一起反馈。
+        </p>
+        <button className="btn btn-block" onClick={copyDiagnostics}>
+          <Copy size={16} />
+          复制诊断信息
+        </button>
+        <div className="row" style={{ gap: 8, marginTop: 10, justifyContent: 'center' }}>
+          <MessageCircle size={13} color="var(--ink-3)" />
+          <span className="tiny">欢迎交流学习，也欢迎一起改进</span>
+        </div>
       </div>
 
       <div className="card" style={{ textAlign: 'center' }}>
@@ -321,6 +492,99 @@ export function Me() {
           </span>
         </div>
       </div>
+
+      <Sheet
+        open={editingProfile}
+        title="编辑资料"
+        onClose={() => setEditingProfile(false)}
+        footer={
+          <>
+            <button className="btn btn-block" onClick={() => setEditingProfile(false)}>
+              取消
+            </button>
+            <button
+              className="btn btn-primary btn-block"
+              onClick={() => {
+                updateSettings({ nickname: profileName.trim() })
+                setEditingProfile(false)
+                showToast('资料已保存', 'success')
+              }}
+            >
+              保存
+            </button>
+          </>
+        }
+      >
+        <div className="field">
+          <label>头像</label>
+          <div className="row" style={{ gap: 12 }}>
+            <div
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: '50%',
+                overflow: 'hidden',
+                background: 'var(--surface-2)',
+                color: 'var(--ink-2)',
+                display: 'grid',
+                placeItems: 'center',
+                flex: '0 0 64px',
+              }}
+            >
+              {settings.avatar ? (
+                <img
+                  src={settings.avatar}
+                  alt="头像预览"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (
+                <UserRound size={28} />
+              )}
+            </div>
+            <div className="stack" style={{ gap: 8 }}>
+              <button
+                className="btn btn-soft btn-sm"
+                onClick={() => avatarInput.current?.click()}
+              >
+                <Camera size={14} />
+                上传图片
+              </button>
+              {settings.avatar && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => updateSettings({ avatar: '' })}
+                >
+                  <Trash2 size={14} />
+                  删除头像
+                </button>
+              )}
+              <span className="tiny">支持 JPG / PNG，不超过 500KB</span>
+            </div>
+            <input
+              ref={avatarInput}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (file) pickAvatar(file)
+                event.target.value = ''
+              }}
+            />
+          </div>
+        </div>
+        <div className="field">
+          <label>昵称</label>
+          <input
+            className="input"
+            value={profileName}
+            onChange={(event) => setProfileName(event.target.value)}
+            placeholder="输入昵称"
+            maxLength={20}
+          />
+        </div>
+        <p className="tiny">资料只保存在本机，不会上传。</p>
+      </Sheet>
 
       <Sheet
         open={!!pending}

@@ -6,7 +6,6 @@ import {
   Download,
   Layers,
   Play,
-  Shuffle,
   Sparkles,
   Upload,
 } from 'lucide-react'
@@ -15,7 +14,7 @@ import { DEMO_TEXT, parseText } from '../lib/parser'
 import { useAppStore } from '../lib/store'
 import { formatDate, formatRelative, greeting } from '../lib/utils'
 import { COLORS } from '../lib/constants'
-import { Logo, TypeBadge } from '../components/ui'
+import { Logo, SetGlyph, TypeBadge } from '../components/ui'
 
 export function Home() {
   const navigate = useNavigate()
@@ -161,7 +160,7 @@ export function Home() {
           }
         >
           <Play size={16} />
-          {wrong.length > 0 ? '开始复习错题' : `随机刷 ${Math.min(20, total)} 题`}
+          {wrong.length > 0 ? '开始复习错题' : '开始练题'}
         </button>
       </div>
 
@@ -205,8 +204,8 @@ export function Home() {
           <span>待复习错题</span>
         </div>
         <div className="stat">
-          <strong>{averageScore || '—'}</strong>
-          <span>{averageScore ? '平均得分率' : '还没考过'}</span>
+          <strong>{exams.length > 0 ? averageScore : '—'}</strong>
+          <span>{exams.length > 0 ? '平均得分率' : '还没考过'}</span>
         </div>
       </div>
 
@@ -235,7 +234,7 @@ export function Home() {
                       className="type-dot"
                       style={{ background: color.bg, color: color.text, width: 40, height: 40 }}
                     >
-                      <Layers size={18} />
+                      <SetGlyph icon={set.icon} size={18} />
                     </div>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: 14 }}>{set.name}</div>
@@ -254,22 +253,20 @@ export function Home() {
         <h2>快捷开始</h2>
       </div>
       <div className="grid-2">
-        <button className="card" style={{ textAlign: 'left' }} onClick={() => navigate('/practice?source=all&order=random')}>
-          <Shuffle size={19} color="var(--accent)" />
-          <div style={{ fontWeight: 700, marginTop: 8, fontSize: 14 }}>
-            随机 {Math.min(20, total)} 题
-          </div>
-          <div className="tiny">保持手感</div>
+        <button className="card" style={{ textAlign: 'left' }} onClick={() => navigate('/practice')}>
+          <Play size={19} color="var(--accent)" />
+          <div style={{ fontWeight: 700, marginTop: 8, fontSize: 14 }}>开始练题</div>
+          <div className="tiny">模拟考试和自由练习</div>
         </button>
-        <button className="card" style={{ textAlign: 'left' }} onClick={() => navigate('/practice?source=favorite')}>
-          <Sparkles size={19} color="var(--accent)" />
-          <div style={{ fontWeight: 700, marginTop: 8, fontSize: 14 }}>收藏的题</div>
-          <div className="tiny">重点再过一遍</div>
+        <button className="card" style={{ textAlign: 'left' }} onClick={() => navigate('/library')}>
+          <Layers size={19} color="var(--accent)" />
+          <div style={{ fontWeight: 700, marginTop: 8, fontSize: 14 }}>题库浏览</div>
+          <div className="tiny">查看和管理所有题目</div>
         </button>
         <button className="card" style={{ textAlign: 'left' }} onClick={() => navigate('/import')}>
           <Upload size={19} color="var(--accent)" />
-          <div style={{ fontWeight: 700, marginTop: 8, fontSize: 14 }}>导入题目</div>
-          <div className="tiny">docx / txt / pdf</div>
+          <div style={{ fontWeight: 700, marginTop: 8, fontSize: 14 }}>添加题目</div>
+          <div className="tiny">导入文档或手动添加</div>
         </button>
         <button className="card" style={{ textAlign: 'left' }} onClick={() => navigate('/me')}>
           <Download size={19} color="var(--accent)" />

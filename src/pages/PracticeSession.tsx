@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
   LayoutGrid,
   Star,
   X,
@@ -22,6 +23,13 @@ function answerText(question: Question): string {
       .join('   ')
   }
   return question.answer || '—'
+}
+
+function clock(seconds: number): string {
+  const safe = Math.max(0, Math.round(seconds))
+  const minutes = Math.floor(safe / 60)
+  const rest = safe % 60
+  return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`
 }
 
 export function PracticeSession() {
@@ -58,7 +66,9 @@ export function PracticeSession() {
   const [index, setIndex] = useState(0)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [confirmExit, setConfirmExit] = useState(false)
   const [finishing, setFinishing] = useState(false)
+  const [now, setNow] = useState(Date.now())
 
   const initialized = useRef(false)
   const sessionRef = useRef(session)
@@ -99,9 +109,20 @@ export function PracticeSession() {
     [],
   )
 
+  useEffect(() => {
+    if (!session || session.mode !== 'mock' || session.durationSec <= 0) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [session?.id, session?.mode, session?.durationSec])
+
   const total = questions.length
   const current = questions[index]
   const isChecked = !!current && !!checked[current.id]
+  const remainingSec =
+    session && session.mode === 'mock' && session.durationSec > 0
+      ? Math.max(0, Math.round((session.startedAt + session.durationSec * 1000 - now) / 1000))
+      : null
   const grade = current
     ? gradeQuestion(current, answers[current.id] ?? '', selfGrades[current.id] ?? null, settings)
     : null
@@ -216,7 +237,7 @@ export function PracticeSession() {
         Object.entries(selfGrades).filter((entry): entry is [string, 'correct' | 'wrong'] => !!entry[1]),
       ),
       scores,
-      durationSec: 0,
+      durationSec: session.durationSec,
       elapsedSec,
       total: questions.length,
       objectiveCorrect: questions.filter(
@@ -246,6 +267,14 @@ export function PracticeSession() {
     }
     void finish()
   }
+
+  useEffect(() => {
+    if (remainingSec === null || remainingSec > 0) return
+    if (finishing || !session || questions.length === 0) return
+    showToast('时间到，已自动交卷', 'error')
+    void finish()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remainingSec, finishing, session?.id, questions.length])
 
   const leave = async () => {
     if (session) {
@@ -312,7 +341,7 @@ export function PracticeSession() {
   return (
     <div className="practice-shell">
       <div className="practice-top">
-        <button className="btn btn-ghost btn-icon" onClick={leave} aria-label="退出练习">
+        <button className="btn btn-ghost btn-icon" onClick={() => setConfirmExit(true)} aria-label="退出练习">
           <X size={19} />
         </button>
         <div className="progress">
@@ -332,6 +361,12 @@ export function PracticeSession() {
             <TypeBadge type={current.type} multiple={current.multiple} />
             {current.status === 'draft' && <span className="badge warn">无答案</span>}
             <span className="tiny">第 {index + 1} 题</span>
+            {remainingSec !== null && (
+              <span className={remainingSec <= 60 ? 'badge danger' : 'badge'}>
+                <Clock size={12} style={{ marginRight: 4 }} />
+                {clock(remainingSec)}
+              </span>
+            )}
             <button
               className="btn btn-ghost btn-sm"
               style={{ marginLeft: 'auto' }}
@@ -536,7 +571,7 @@ export function PracticeSession() {
             </button>
           ) : (
             <button className="btn btn-primary btn-block" onClick={requestFinish} disabled={finishing}>
-              {finishing ? '正在结算…' : '完成练习'}
+              {finishing ? '正在结算…' : mode === 'mock' ? '交卷' : '完成练习'}
             </button>
           )}
         </div>
@@ -554,7 +589,7 @@ export function PracticeSession() {
               requestFinish()
             }}
           >
-            直接交卷
+            {mode === 'mock' ? '直接交卷' : '直接结束'}
           </button>
         </div>
         <div className="answer-sheet">
@@ -605,8 +640,35 @@ export function PracticeSession() {
             requestFinish()
           }}
         >
-          交卷并查看结果
+          {mode === 'mock' ? '交卷并查看结果' : '结束并查看结果'}
         </button>
+      </Sheet>
+
+      <Sheet
+        open={confirmExit}
+        title={mode === 'mock' ? '退出考试？' : '退出练习？'}
+        onClose={() => setConfirmExit(false)}
+        footer={
+          <>
+            <button className="btn btn-block" onClick={() => setConfirmExit(false)}>
+              继续答题
+            </button>
+            <button
+              className="btn btn-danger btn-block"
+              onClick={() => {
+                setConfirmExit(false)
+                void leave()
+              }}
+            >
+              退出并保存
+            </button>
+          </>
+        }
+      >
+        <p className="muted" style={{ fontSize: 14 }}>
+          退出后进度会保存，可以在首页「继续上次练习」接着答。
+          {mode === 'mock' ? '模拟考试的计时会按真实时间继续进行。' : ''}
+        </p>
       </Sheet>
 
       <Sheet

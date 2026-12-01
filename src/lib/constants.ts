@@ -20,11 +20,11 @@ export const COLORS: Record<ThemeColor, ColorPalette> = {
   },
   mint: {
     name: '薄荷',
-    bg: '#E1F3E9',
-    soft: '#D6EEE2',
-    text: '#36725B',
-    border: '#B9DEC9',
-    solid: '#9BD5B9',
+    bg: '#E5F5ED',
+    soft: '#D8F0E3',
+    text: '#2F6A52',
+    border: '#BCE3CE',
+    solid: '#7CC9A0',
   },
   peach: {
     name: '蜜桃',
@@ -80,6 +80,18 @@ export const TYPE_META: Record<QuestionType, TypeMeta> = {
 export const QUESTION_TYPES = Object.keys(TYPE_META) as QuestionType[]
 
 export const EXAM_DURATIONS = [10, 15, 30, 60]
+
+export const DIFFICULTIES = [
+  { value: 1, label: '简单', color: 'mint' as ThemeColor },
+  { value: 2, label: '较易', color: 'sky' as ThemeColor },
+  { value: 3, label: '中等', color: 'lemon' as ThemeColor },
+  { value: 4, label: '较难', color: 'peach' as ThemeColor },
+  { value: 5, label: '困难', color: 'rose' as ThemeColor },
+]
+
+export function difficultyMeta(value?: number) {
+  return DIFFICULTIES.find((item) => item.value === (value ?? 3)) ?? DIFFICULTIES[2]
+}
 
 export const SET_ICONS = [
   'calculator',
@@ -146,12 +158,14 @@ export const QUESTION_VIEWS: QuestionView[] = [
 ]
 
 export const DEFAULT_SETTINGS = {
-  accent: 'sky' as ThemeColor,
+  accent: 'mint' as ThemeColor,
   dark: false,
   autoNext: true,
   caseSensitive: false,
   partialFill: true,
   defaultCount: 20,
   fontSize: 16,
+  nickname: '',
+  avatar: '',
 }
 

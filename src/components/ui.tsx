@@ -1,7 +1,42 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import {
+  Atom,
+  BookOpen,
+  Calculator,
+  FlaskConical,
+  Globe2,
+  Landmark,
+  Languages,
+  Leaf,
+  Monitor,
+  Music,
+  Palette,
+  Star,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { APP_LOGO, APP_NAME, COLORS, QUESTION_VIEWS } from '../lib/constants'
 import type { QuestionType } from '../types'
+
+const SET_ICONS: Record<string, LucideIcon> = {
+  calculator: Calculator,
+  languages: Languages,
+  monitor: Monitor,
+  atom: Atom,
+  'book-open': BookOpen,
+  'flask-conical': FlaskConical,
+  'globe-2': Globe2,
+  landmark: Landmark,
+  palette: Palette,
+  music: Music,
+  leaf: Leaf,
+  star: Star,
+}
+
+export function SetGlyph({ icon, size = 18 }: { icon?: string; size?: number }) {
+  const Icon = SET_ICONS[icon ?? 'book-open'] ?? BookOpen
+  return <Icon size={size} />
+}
 
 export function Logo({ size = 38 }: { size?: number }) {
   return (

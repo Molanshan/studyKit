@@ -117,6 +117,25 @@ export function Result() {
     navigate(`/practice/session?id=${session.id}`)
   }
 
+  const retryAll = async () => {
+    if (questions.length === 0) return
+    const session = {
+      id: createId('session_'),
+      title: `${record.mode === 'mock' ? '模拟考试' : '练习'} · 再做一遍`,
+      sourceLabel: record.sourceLabel,
+      mode: record.mode,
+      questionIds: questions.map((question) => question.id),
+      answers: {},
+      selfGrades: {},
+      currentIndex: 0,
+      startedAt: Date.now(),
+      updatedAt: Date.now(),
+      durationSec: record.durationSec,
+    }
+    await saveSession(session)
+    navigate(`/practice/session?id=${session.id}`)
+  }
+
   return (
     <div className="practice-shell">
       <div className="practice-top">
@@ -139,7 +158,15 @@ export function Result() {
           <Ring value={record.score} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: -0.3 }}>
-              {record.score >= 85 ? '状态不错' : record.score >= 60 ? '还有提升空间' : '需要再过一遍'}
+              {record.score >= 90
+                ? '干得不错'
+                : record.score >= 75
+                  ? '继续加油'
+                  : record.score >= 60
+                    ? '再接再厉'
+                    : record.score >= 40
+                      ? '下次一定更好'
+                      : '菜就多练'}
             </div>
             <p className="tiny" style={{ marginTop: 4 }}>
               共 {record.total} 题，全对 {record.correctIds.length} 题
@@ -173,6 +200,48 @@ export function Result() {
           </div>
         </div>
 
+        <div className="card">
+          <div className="card-head">
+            <h3>答题卡</h3>
+            <span className="tiny">点数字跳到该题</span>
+          </div>
+          <div className="answer-sheet">
+            {questions.map((question, index) => {
+              const score = record.scores[question.id] ?? 0
+              const answered =
+                !!record.answers[question.id] || !!record.selfGrades[question.id]
+              const state =
+                score >= 1 ? 'correct' : score > 0 ? 'answered' : answered ? 'wrong' : 'empty'
+              return (
+                <button
+                  key={question.id}
+                  className="sheet-cell"
+                  data-state={state}
+                  onClick={() => {
+                    setExpanded((previous) => ({ ...previous, [question.id]: true }))
+                    document
+                      .getElementById(`review-${question.id}`)
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                  }}
+                >
+                  {index + 1}
+                </button>
+              )
+            })}
+          </div>
+          <div className="row" style={{ gap: 14, marginTop: 12, flexWrap: 'wrap' }}>
+            <span className="tiny row" style={{ gap: 5 }}>
+              <span className="badge ok">绿</span> 正确
+            </span>
+            <span className="tiny row" style={{ gap: 5 }}>
+              <span className="badge danger">红</span> 错误
+            </span>
+            <span className="tiny row" style={{ gap: 5 }}>
+              <span className="badge">灰</span> 未答
+            </span>
+          </div>
+        </div>
+
         <div className="section-title">
           <h2>逐题回顾</h2>
           <span className="tiny">点开看答案与解析</span>
@@ -183,7 +252,7 @@ export function Result() {
             const score = record.scores[question.id] ?? 0
             const open = !!expanded[question.id]
             return (
-              <div className="card" key={question.id} style={{ padding: 0, overflow: 'hidden' }}>
+              <div className="card" key={question.id} id={`review-${question.id}`} style={{ padding: 0, overflow: 'hidden' }}>
                 <button
                   className="draft-head"
                   onClick={() =>
@@ -251,9 +320,12 @@ export function Result() {
         </div>
 
         <div className="stack" style={{ marginTop: 18 }}>
+          <button className="btn btn-primary btn-block" onClick={retryAll}>
+            <RotateCcw size={17} />
+            再做一遍
+          </button>
           {wrongQuestions.length > 0 && (
-            <button className="btn btn-primary btn-block" onClick={retryWrong}>
-              <RotateCcw size={17} />
+            <button className="btn btn-soft btn-block" onClick={retryWrong}>
               重练这 {wrongQuestions.length} 道错题
             </button>
           )}

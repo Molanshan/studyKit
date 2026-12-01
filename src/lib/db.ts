@@ -6,7 +6,9 @@ import type {
   ParsedQuestion,
   PracticeSession,
   Question,
+  QuestionOption,
   QuestionSet,
+  QuestionType,
   Tag,
   WrongQuestion,
 } from '../types'
@@ -82,6 +84,7 @@ export async function importQuestions(
       explanation: draft.explanation,
       tags: [],
       setIds: [],
+      difficulty: draft.difficulty ?? 3,
       favorite: false,
       order: index,
       blankCount: draft.blankCount,
@@ -135,12 +138,16 @@ export async function importQuestions(
   return { documentId, questionIds, setId }
 }
 
-export async function createSet(name: string, color: QuestionSet['color'] = 'sky'): Promise<QuestionSet> {
+export async function createSet(
+  name: string,
+  color: QuestionSet['color'] = 'sky',
+  icon = 'book-open',
+): Promise<QuestionSet> {
   const now = Date.now()
   const set: QuestionSet = {
     id: createId('set_'),
     name,
-    icon: 'book-open',
+    icon,
     color,
     description: '',
     sortOrder: now,
@@ -195,11 +202,46 @@ export async function toggleFavorite(id: string): Promise<void> {
 }
 
 export async function updateQuestion(id: string, patch: Partial<Question>): Promise<void> {
-  await db.questions.update(id, {
-    ...patch,
-    status: patch.answer !== undefined ? (patch.answer ? 'ok' : 'draft') : undefined,
-    updatedAt: Date.now(),
-  })
+  const next: Partial<Question> = { ...patch, updatedAt: Date.now() }
+  if (patch.answer !== undefined) next.status = patch.answer ? 'ok' : 'draft'
+  await db.questions.update(id, next)
+}
+
+export async function createQuestion(input: {
+  type: QuestionType
+  multiple: boolean
+  content: string
+  options: QuestionOption[]
+  answer: string
+  explanation: string
+  blankCount: number
+  difficulty?: number
+  setIds?: string[]
+  tags?: string[]
+}): Promise<Question> {
+  const now = Date.now()
+  const all = await db.questions.toArray()
+  const maxOrder = all.reduce((max, item) => Math.max(max, item.order ?? 0), 0)
+  const question: Question = {
+    id: createId('q_'),
+    type: input.type,
+    multiple: input.multiple,
+    content: input.content,
+    options: input.options,
+    answer: input.answer,
+    explanation: input.explanation,
+    tags: input.tags ?? [],
+    setIds: input.setIds ?? [],
+    difficulty: input.difficulty ?? 3,
+    favorite: false,
+    order: maxOrder + 1,
+    blankCount: input.blankCount,
+    status: input.answer ? 'ok' : 'draft',
+    createdAt: now,
+    updatedAt: now,
+  }
+  await db.questions.add(question)
+  return question
 }
 
 export async function deleteQuestions(ids: string[]): Promise<void> {
@@ -207,6 +249,34 @@ export async function deleteQuestions(ids: string[]): Promise<void> {
     await db.questions.bulkDelete(ids)
     await db.wrongQuestions.where('questionId').anyOf(ids).delete()
   })
+}
+
+export async function createTag(name: string, color: Tag['color'] = 'sky'): Promise<Tag> {
+  const now = Date.now()
+  const tag: Tag = { id: createId('tag_'), name, color, createdAt: now }
+  await db.tags.add(tag)
+  return tag
+}
+
+export async function updateTag(id: string, patch: Partial<Tag>): Promise<void> {
+  await db.tags.update(id, patch)
+}
+
+export async function deleteTag(id: string): Promise<void> {
+  await db.transaction('rw', db.tags, db.questions, async () => {
+    await db.tags.delete(id)
+    const questions = await db.questions.where('tags').equals(id).toArray()
+    await db.questions.bulkPut(
+      questions.map((question) => ({
+        ...question,
+        tags: question.tags.filter((tagId) => tagId !== id),
+      })),
+    )
+  })
+}
+
+export async function setQuestionTags(id: string, tags: string[]): Promise<void> {
+  await db.questions.update(id, { tags, updatedAt: Date.now() })
 }
 
 export async function saveSession(session: PracticeSession): Promise<void> {
