@@ -166,3 +166,329 @@ describe('边界情况', () => {
     expect(result.questions[0].blankCount).toBe(2)
   })
 })
+
+describe('真实文档常见写法', () => {
+  it('文末区间答案表「1-5 BDACA」', () => {
+    const result = parseText(`一、单项选择题
+1. 第一题（ ）
+A. 甲
+B. 乙
+2. 第二题（ ）
+A. 甲
+B. 乙
+3. 第三题（ ）
+A. 甲
+B. 乙
+
+参考答案
+1-3 BAA`)
+    expect(result.questions).toHaveLength(3)
+    expect(result.questions.map((question) => question.answer)).toEqual(['B', 'A', 'A'])
+    expect(result.warnings.join('')).not.toContain('没有匹配')
+    expect(result.unparsed).toHaveLength(0)
+  })
+
+  it('单行多个区间答案「1-3 BAA 4-5 CD」', () => {
+    const result = parseText(`1. 一（ ）
+A. 甲
+B. 乙
+2. 二（ ）
+A. 甲
+B. 乙
+3. 三（ ）
+A. 甲
+B. 乙
+4. 四（ ）
+A. 甲
+B. 乙
+5. 五（ ）
+A. 甲
+B. 乙
+参考答案
+1-3 BAA 4-5 CD`)
+    expect(result.questions.map((question) => question.answer)).toEqual(['B', 'A', 'A', 'C', 'D'])
+  })
+
+  it('「参考答案与解析」下的【答案】【解析】块', () => {
+    const result = parseText(`【单选题】
+1. 第一题（ ）
+A. 甲
+B. 乙
+2. 第二题（ ）
+A. 甲
+B. 乙
+
+参考答案与解析
+1.【答案】A
+【解析】第一题的解析内容。
+2.【答案】B
+【解析】第二题的解析内容。`)
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions[0].answer).toBe('A')
+    expect(result.questions[0].explanation).toContain('第一题的解析')
+    expect(result.questions[1].answer).toBe('B')
+    expect(result.questions[1].explanation).toContain('第二题的解析')
+  })
+
+  it('多个分区题号重复时答案按顺序对应', () => {
+    const result = parseText(`一、单项选择题
+1. 单选一（ ）
+A. 甲
+B. 乙
+2. 单选二（ ）
+A. 甲
+B. 乙
+二、多项选择题
+1. 多选一（ ）
+A. 甲
+B. 乙
+2. 多选二（ ）
+A. 甲
+B. 乙
+
+参考答案
+1.A 2.B
+1.AB 2.AB`)
+    expect(result.questions).toHaveLength(4)
+    expect(result.questions.map((question) => question.answer)).toEqual(['A', 'B', 'AB', 'AB'])
+    expect(result.questions[2].multiple).toBe(true)
+  })
+
+  it('没有「参考答案」标题的答案表也能识别', () => {
+    const result = parseText(`一、单选题
+1. 第一题（ ）
+A. 甲
+B. 乙
+2. 第二题（ ）
+A. 甲
+B. 乙
+1.B 2.A`)
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions.map((question) => question.answer)).toEqual(['B', 'A'])
+  })
+
+  it('分区标题与第一题写在同一行', () => {
+    const result = parseText(`一、单项选择题 1. 第一题（ ）
+A. 甲
+B. 乙
+2. 第二题（ ）
+A. 甲
+B. 乙
+答案：1.A 2.B`)
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions[0].content).toBe('第一题( )')
+    expect(result.questions[0].answer).toBe('A')
+  })
+
+  it('支持「第 1 题」编号，题干可在下一行', () => {
+    const result = parseText(`【判断题】
+第 1 题
+地球是圆的。（ ）
+答案：对
+第 2 题：意识是人脑的机能。（ ）
+答案：对`)
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions[0].type).toBe('judge')
+    expect(result.questions[0].content).toContain('地球是圆的')
+    expect(result.questions[1].answer).toBe('对')
+  })
+
+  it('圈号选项与圈号答案', () => {
+    const result = parseText(`1. 下列属于唯物主义的有（ ）①气一元论②心外无物③原子论④理念
+答案：①③`)
+    expect(result.questions).toHaveLength(1)
+    expect(result.questions[0].options.map((option) => option.label)).toEqual(['A', 'B', 'C', 'D'])
+    expect(result.questions[0].answer).toBe('AC')
+    expect(result.questions[0].multiple).toBe(true)
+  })
+
+  it('括号包裹的选项标签', () => {
+    const result = parseText(`1. 下列说法正确的是（ ）
+(A) 甲
+(B) 乙
+(C) 丙
+答案：B`)
+    expect(result.questions[0].options.map((option) => `${option.label}:${option.content}`)).toEqual([
+      'A:甲',
+      'B:乙',
+      'C:丙',
+    ])
+  })
+
+  it('判断题题干末尾的 √ / × 作为答案', () => {
+    const result = parseText(`【判断题】
+1. 地球是圆的。 √
+2. 太阳从西边升起。 ×`)
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions[0].answer).toBe('对')
+    expect(result.questions[0].content).not.toContain('√')
+    expect(result.questions[1].answer).toBe('错')
+  })
+
+  it('判断题分区说明里带括号也能识别', () => {
+    const result = parseText(`四、判断题（正确的打√，错误的打×）
+1. 地球是圆的。（√）
+2. 太阳从西边升起。（×）`)
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions.map((question) => question.type)).toEqual(['judge', 'judge'])
+    expect(result.questions.map((question) => question.answer)).toEqual(['对', '错'])
+  })
+
+  it('「答案：B（解析：…）」拆出解析', () => {
+    const result = parseText('1. 地球是圆的\nA. 对\nB. 错\n答案：A（解析：常识题）')
+    expect(result.questions[0].answer).toBe('A')
+    expect(result.questions[0].explanation).toContain('常识题')
+  })
+
+  it('考试说明不会被当成标题', () => {
+    const result = parseText(`考试时间：120 分钟
+马原期末复习题
+
+1. 第一题（ ）
+A. 甲
+B. 乙
+答案：A`)
+    expect(result.title).toBe('马原期末复习题')
+    expect(result.unparsed.some((line) => line.includes('考试时间'))).toBe(true)
+  })
+
+  it('区间答案数量对不上时给出提示而不是错位分配', () => {
+    const result = parseText(`1. 一（ ）
+A. 甲
+B. 乙
+2. 二（ ）
+A. 甲
+B. 乙
+参考答案
+1-2 A`)
+    expect(result.questions.map((question) => question.answer)).toEqual(['', ''])
+    expect(result.unparsed.some((line) => line.includes('1-2'))).toBe(true)
+  })
+
+  it('两行式答案表：题号一行、答案一行', () => {
+    const result = parseText(`一、单项选择题
+1. 一（ ）
+A. 甲
+B. 乙
+2. 二（ ）
+A. 甲
+B. 乙
+3. 三（ ）
+A. 甲
+B. 乙
+参考答案
+1 2 3
+B A C`)
+    expect(result.questions.map((question) => question.answer)).toEqual(['B', 'A', 'C'])
+  })
+
+  it('「正确答案是」「答：」等答案写法', () => {
+    const result = parseText(`1. 第一题
+A. 甲
+B. 乙
+正确答案是 B
+
+2. 第二题
+A. 甲
+B. 乙
+答：A`)
+    expect(result.questions.map((question) => question.answer)).toEqual(['B', 'A'])
+  })
+
+  it('选项只用一个空格分隔', () => {
+    const result = parseText(`1. 下列说法正确的是（ ）
+A 甲 B 乙 C 丙
+答案：C`)
+    expect(result.questions[0].options.map((option) => `${option.label}:${option.content}`)).toEqual([
+      'A:甲',
+      'B:乙',
+      'C:丙',
+    ])
+  })
+
+  it('空括号也按填空位处理，并用分号拆分答案', () => {
+    const result = parseText(`【填空题】
+1. （ ）是检验真理的（ ）
+答案：实践；唯一标准`)
+    expect(result.questions[0].type).toBe('fill')
+    expect(result.questions[0].answer).toBe('实践|唯一标准')
+    expect(result.questions[0].blankCount).toBe(2)
+  })
+
+  it('选项与答案挤在同一行', () => {
+    const result = parseText(`1. 下列说法正确的是（ ）
+A. 甲
+B. 乙
+C. 丙
+D. 以上都是 答案：D`)
+    expect(result.questions[0].options).toHaveLength(4)
+    expect(result.questions[0].options[3].content).toBe('以上都是')
+    expect(result.questions[0].answer).toBe('D')
+  })
+
+  it('方括号包住分区标题', () => {
+    const result = parseText(`【一、判断题】
+1. 地球是圆的。（√）
+2. 太阳从西边升起。（×）`)
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions.map((question) => question.type)).toEqual(['judge', 'judge'])
+    expect(result.questions.map((question) => question.answer)).toEqual(['对', '错'])
+  })
+
+  it('【分析】作为解析前缀', () => {
+    const result = parseText('1. 地球是圆的\nA. 对\nB. 错\n答案：A\n【分析】常识判断题。')
+    expect(result.questions[0].answer).toBe('A')
+    expect(result.questions[0].explanation).toBe('常识判断题。')
+  })
+
+  it('判断答案写在题干开头', () => {
+    const result = parseText(`【判断题】
+1.（√）地球是圆的。
+2.（×）太阳从西边升起。`)
+    expect(result.questions[0].answer).toBe('对')
+    expect(result.questions[0].content).toBe('地球是圆的。')
+    expect(result.questions[1].answer).toBe('错')
+  })
+
+  it('选择题答案写成选项内容时反查字母', () => {
+    const result = parseText(`1. 我国的根本政治制度是（ ）
+A. 人民代表大会制度
+B. 政治协商制度
+答案：人民代表大会制度`)
+    expect(result.questions[0].answer).toBe('A')
+    expect(result.questions[0].options[0].content).toBe('人民代表大会制度')
+  })
+
+  it('判断题选项为对/错、答案写字母', () => {
+    const result = parseText(`【判断题】
+1. 地球是圆的。
+A. 对
+B. 错
+答案：B`)
+    expect(result.questions[0].type).toBe('judge')
+    expect(result.questions[0].answer).toBe('错')
+    expect(result.questions[0].options).toHaveLength(0)
+  })
+
+  it('答案里的（1）（2）分点不被拆成新题', () => {
+    const result = parseText(`【简答题】
+1. 简述影响利率的因素。
+答案：主要包括：
+（1）资金供求状况。
+（2）中央银行政策。
+2. 简述汇率的标价方法。
+答案：直接标价法与间接标价法。`)
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions[0].answer).toContain('资金供求状况')
+    expect(result.questions[1].content).toContain('汇率')
+  })
+
+  it('题干本身用（1）编号时仍能识别', () => {
+    const result = parseText(`（1）地球是圆的。
+答案：对
+（2）太阳从西边升起。
+答案：错`)
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions.map((question) => question.answer)).toEqual(['对', '错'])
+  })
+})

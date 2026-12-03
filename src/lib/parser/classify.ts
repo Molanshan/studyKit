@@ -14,8 +14,20 @@ export function normalizeJudge(raw: string): '对' | '错' | null {
   return null
 }
 
+const CIRCLED_ANSWER_LETTERS: Record<string, string> = {
+  '①': 'A',
+  '②': 'B',
+  '③': 'C',
+  '④': 'D',
+  '⑤': 'E',
+  '⑥': 'F',
+  '⑦': 'G',
+  '⑧': 'H',
+}
+
 export function splitAnswerLetters(raw: string): string[] {
-  const cleaned = raw.toUpperCase().replace(/[^A-H]/g, '')
+  const mapped = raw.replace(/[①②③④⑤⑥⑦⑧]/g, (char) => CIRCLED_ANSWER_LETTERS[char] ?? '')
+  const cleaned = mapped.toUpperCase().replace(/[^A-H]/g, '')
   return Array.from(new Set(cleaned.split(''))).sort()
 }
 
@@ -24,13 +36,21 @@ export function countBlanks(content: string): number {
   return (content.match(/_{2,}/g) ?? []).length
 }
 
-export function splitBlanks(answer: string, content: string): string[] {
+/** 空括号也常被当成填空位使用 */
+export function countParenBlanks(content: string): number {
+  return (content.match(/[（(]\s*[）)]/g) ?? []).length
+}
+
+export function splitBlanks(
+  answer: string,
+  content: string,
+  blankCount = countBlanks(content),
+): string[] {
   const raw = answer.trim()
   if (!raw) return []
   if (/[|｜]/.test(raw)) {
     return raw.split(/[|｜]/).map((part) => part.trim())
   }
-  const blankCount = countBlanks(content)
   if (blankCount > 1 && /[；;]/.test(raw)) {
     return raw.split(/[；;]/).map((part) => part.trim())
   }
