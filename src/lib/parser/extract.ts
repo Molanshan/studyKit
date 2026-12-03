@@ -77,6 +77,42 @@ interface PdfTextItem {
   width?: number
 }
 
+export interface PdfLinePiece {
+  x: number
+  text: string
+  width?: number
+  size?: number
+}
+
+/**
+ * PDF 的文字项常按字形拆开，直接加空格会把「马克思主义」拆成「马 克 思」。
+ * 这里只在字距明显变大、或前后都是西文字符时才补空格。
+ */
+export function joinPdfLineItems(items: PdfLinePiece[]): string {
+  const sorted = items.filter((item) => item.text).sort((a, b) => a.x - b.x)
+  const first = sorted[0]
+  if (!first) return ''
+  let line = first.text
+  let prevEnd = first.x + (first.width ?? 0)
+  let prevWidth = first.width ?? 0
+  let size = first.size ?? 10
+
+  for (let index = 1; index < sorted.length; index += 1) {
+    const item = sorted[index]
+    if (!item) continue
+    const width = item.width ?? 0
+    const gap = prevWidth > 0 ? item.x - prevEnd : 0
+    const threshold = Math.max(1.2, Math.min(size, 24) * 0.18)
+    const latinGap = /[A-Za-z0-9]$/.test(line) && /^[A-Za-z0-9]/.test(item.text)
+    line += gap > threshold || latinGap ? ' ' : ''
+    line += item.text
+    prevEnd = item.x + width
+    prevWidth = width
+    size = item.size ?? size
+  }
+  return line
+}
+
 async function extractPdf(file: File): Promise<ExtractResult> {
   const pdfjs = await import('pdfjs-dist')
   const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
@@ -90,28 +126,24 @@ async function extractPdf(file: File): Promise<ExtractResult> {
   for (let index = 1; index <= pdf.numPages; index += 1) {
     const page = await pdf.getPage(index)
     const content = await page.getTextContent()
-    const rows = new Map<number, Array<{ x: number; text: string }>>()
+    const rows = new Map<number, PdfLinePiece[]>()
 
     for (const raw of content.items as PdfTextItem[]) {
       if (!raw.str || !raw.transform) continue
       const y = Math.round(raw.transform[5])
       const x = raw.transform[4]
       const bucket = rows.get(y) ?? []
-      bucket.push({ x, text: raw.str })
+      bucket.push({ x, text: raw.str, width: raw.width, size: raw.transform[3] })
       rows.set(y, bucket)
     }
 
     const lines = Array.from(rows.entries())
       .sort((a, b) => b[0] - a[0])
       .map(([, items]) =>
-        items
-          .sort((a, b) => a.x - b.x)
-          .reduce((acc, item) => {
-            if (!acc) return item.text
-            return `${acc} ${item.text}`
-          }, ''),
+        joinPdfLineItems(items)
+          .replace(/\s+/g, ' ')
+          .trim(),
       )
-      .map((line) => line.replace(/\s+/g, ' ').trim())
       .filter(Boolean)
 
     if (lines.join('').length < 20) emptyPages += 1
