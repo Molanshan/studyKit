@@ -379,19 +379,14 @@ export async function finishExam(payload: FinishPayload): Promise<void> {
     await db.examRecords.put(record)
 
     for (const questionId of record.questionIds) {
+      const answer = (record.answers[questionId] ?? '').trim()
       const score = record.scores[questionId] ?? 0
-      const existing = await db.wrongQuestions.where('questionId').equals(questionId).first()
+      const subjective = record.subjectiveIds?.includes(questionId) ?? false
+      // 旧版只记录「已作答且答错」的客观题；主观题与未作答不计入错题本。
+      if (!answer || subjective || score >= 1) continue
 
-      if (score >= 1) {
-        if (existing) {
-          const streak = existing.correctStreak + 1
-          await db.wrongQuestions.put({
-            ...existing,
-            correctStreak: streak,
-            masteredAt: streak >= 2 ? Date.now() : existing.masteredAt,
-          })
-        }
-      } else if (existing) {
+      const existing = await db.wrongQuestions.where('questionId').equals(questionId).first()
+      if (existing) {
         await db.wrongQuestions.put({
           ...existing,
           wrongCount: existing.wrongCount + 1,

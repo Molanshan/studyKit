@@ -1,17 +1,27 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import {
+  ArrowLeft,
   Atom,
+  Bookmark,
   BookOpen,
+  Brain,
   Calculator,
+  Clock,
+  FileText,
   FlaskConical,
+  Folder,
   Globe2,
+  Hash,
   Landmark,
   Languages,
+  Layers,
   Leaf,
+  Lightbulb,
   Monitor,
   Music,
   Palette,
   Star,
+  Target,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -31,6 +41,15 @@ const SET_ICONS: Record<string, LucideIcon> = {
   music: Music,
   leaf: Leaf,
   star: Star,
+  folder: Folder,
+  'file-text': FileText,
+  brain: Brain,
+  clock: Clock,
+  target: Target,
+  bookmark: Bookmark,
+  lightbulb: Lightbulb,
+  layers: Layers,
+  hash: Hash,
 }
 
 export function SetGlyph({ icon, size = 18 }: { icon?: string; size?: number }) {
@@ -134,6 +153,50 @@ export function EmptyState({
       <h3>{title}</h3>
       <p>{description}</p>
       {action}
+    </div>
+  )
+}
+
+/** 旧版二级页面顶部：返回 + 标题，右侧操作。 */
+export function SubPageHeader({
+  title,
+  onBack,
+  actions,
+  bordered = false,
+}: {
+  title: string
+  onBack: () => void
+  actions?: ReactNode
+  bordered?: boolean
+}) {
+  return (
+    <header className={`zg-subhead ${bordered ? 'bordered' : ''}`}>
+      <div className="zg-subhead-left">
+        <button className="btn btn-ghost zg-back" onClick={onBack} aria-label="返回">
+          <ArrowLeft size={20} />
+        </button>
+        <h1>{title}</h1>
+      </div>
+      {actions ? <div className="zg-subhead-actions">{actions}</div> : null}
+    </header>
+  )
+}
+
+/** 旧版空态：大号描边图标 + 标题 + 一句说明。 */
+export function LegacyEmptyState({
+  icon,
+  title,
+  description,
+}: {
+  icon: ReactNode
+  title: string
+  description: string
+}) {
+  return (
+    <div className="zg-empty-state">
+      {icon}
+      <div className="zg-empty-title">{title}</div>
+      <div className="zg-empty-desc">{description}</div>
     </div>
   )
 }

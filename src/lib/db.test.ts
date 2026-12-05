@@ -5,10 +5,11 @@ import {
   db,
   deleteQuestions,
   ensureQuestionOrder,
+  finishExam,
   getQuestionsByIds,
   importBackup,
 } from './db'
-import type { BackupData, Question } from '../types'
+import type { BackupData, ExamRecord, Question } from '../types'
 
 function row(patch: Partial<Question> & { id: string }): Question {
   return {
@@ -43,6 +44,30 @@ function backup(questions: Question[]): BackupData {
     tags: [],
     examRecords: [],
     wrongQuestions: [],
+  }
+}
+
+function examRecord(patch: Partial<ExamRecord> = {}): ExamRecord {
+  return {
+    id: 'exam_test',
+    mode: 'mock',
+    title: '模拟考试',
+    sourceLabel: 'all',
+    questionIds: [],
+    answers: {},
+    correctIds: [],
+    wrongIds: [],
+    subjectiveIds: [],
+    selfGrades: {},
+    scores: {},
+    durationSec: 1800,
+    elapsedSec: 60,
+    total: 0,
+    objectiveCorrect: 0,
+    subjectiveCorrect: 0,
+    score: 0,
+    finishedAt: Date.now(),
+    ...patch,
   }
 }
 
@@ -207,5 +232,95 @@ describe('deleteQuestions', () => {
     expect(await db.questions.count()).toBe(1)
     expect(await db.wrongQuestions.count()).toBe(1)
     expect((await db.wrongQuestions.toArray())[0].questionId).toBe('q2')
+  })
+})
+
+describe('finishExam', () => {
+  it('只记录已作答且答错的客观题，跳过未答与主观题', async () => {
+    const record = examRecord({
+      questionIds: ['choice_ok', 'judge_wrong', 'fill_blank', 'short_answer', 'term_answer'],
+      answers: {
+        choice_ok: 'A',
+        judge_wrong: '错',
+        fill_blank: '',
+        short_answer: '主观题作答',
+        term_answer: '',
+      },
+      scores: {
+        choice_ok: 1,
+        judge_wrong: 0,
+        fill_blank: 0,
+        short_answer: 0,
+        term_answer: 0,
+      },
+      subjectiveIds: ['short_answer', 'term_answer'],
+      total: 5,
+      objectiveCorrect: 1,
+      score: 20,
+    })
+
+    await finishExam({ record, wrongBlanks: {} })
+
+    const wrong = await db.wrongQuestions.toArray()
+    expect(wrong.map((item) => item.questionId)).toEqual(['judge_wrong'])
+    expect(wrong[0].wrongCount).toBe(1)
+    expect(wrong[0].lastAnswer).toBe('错')
+  })
+
+  it('答对不会自动提升已掌握状态', async () => {
+    await db.wrongQuestions.add({
+      id: 'w_existing',
+      questionId: 'choice_ok',
+      wrongCount: 2,
+      correctStreak: 1,
+      lastWrongAt: Date.now() - 1000,
+      masteredAt: null,
+    })
+
+    await finishExam({
+      record: examRecord({
+        questionIds: ['choice_ok'],
+        answers: { choice_ok: 'A' },
+        scores: { choice_ok: 1 },
+        correctIds: ['choice_ok'],
+        total: 1,
+        objectiveCorrect: 1,
+        score: 100,
+      }),
+      wrongBlanks: {},
+    })
+
+    const wrong = await db.wrongQuestions.get('w_existing')
+    expect(wrong?.wrongCount).toBe(2)
+    expect(wrong?.correctStreak).toBe(1)
+    expect(wrong?.masteredAt).toBeNull()
+  })
+
+  it('再次答错时累加次数并清除已掌握状态', async () => {
+    await db.wrongQuestions.add({
+      id: 'w_existing',
+      questionId: 'judge_wrong',
+      wrongCount: 2,
+      correctStreak: 2,
+      lastWrongAt: Date.now() - 1000,
+      masteredAt: Date.now() - 500,
+    })
+
+    await finishExam({
+      record: examRecord({
+        questionIds: ['judge_wrong'],
+        answers: { judge_wrong: '错' },
+        scores: { judge_wrong: 0 },
+        wrongIds: ['judge_wrong'],
+        total: 1,
+        score: 0,
+      }),
+      wrongBlanks: {},
+    })
+
+    const wrong = await db.wrongQuestions.get('w_existing')
+    expect(wrong?.wrongCount).toBe(3)
+    expect(wrong?.correctStreak).toBe(0)
+    expect(wrong?.masteredAt).toBeNull()
   })
 })

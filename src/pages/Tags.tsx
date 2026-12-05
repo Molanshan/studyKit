@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Pencil, Plus, Tags as TagsIcon, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Tag as TagIcon, Trash2 } from 'lucide-react'
 import { createTag, db, deleteTag, updateTag } from '../lib/db'
 import { COLORS, THEME_COLORS } from '../lib/constants'
 import { useAppStore } from '../lib/store'
-import { EmptyState, Sheet } from '../components/ui'
-import type { Tag } from '../types'
+import { LegacyEmptyState, SubPageHeader } from '../components/ui'
+import { Modal } from '../components/Modal'
+import type { Tag, ThemeColor } from '../types'
 
 export function Tags() {
   const navigate = useNavigate()
@@ -27,214 +28,156 @@ export function Tags() {
     { tags: [] as Tag[], counts: new Map<string, number>() },
   )
 
-  const [name, setName] = useState('')
-  const [color, setColor] = useState<Tag['color']>('mint')
   const [editing, setEditing] = useState<Tag | null>(null)
-  const [editName, setEditName] = useState('')
-  const [editColor, setEditColor] = useState<Tag['color']>('mint')
-  const [deleting, setDeleting] = useState<Tag | null>(null)
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [color, setColor] = useState<ThemeColor>('sky')
 
-  const submitCreate = async () => {
-    const value = name.trim()
-    if (!value) return
-    await createTag(value, color)
+  const ordered = useMemo(() => [...tags].sort((a, b) => a.createdAt - b.createdAt), [tags])
+
+  const openCreate = () => {
+    setEditing(null)
     setName('')
-    showToast('标签已创建', 'success')
+    setColor('sky')
+    setOpen(true)
   }
 
   const openEdit = (tag: Tag) => {
     setEditing(tag)
-    setEditName(tag.name)
-    setEditColor(tag.color)
+    setName(tag.name)
+    setColor(tag.color)
+    setOpen(true)
   }
 
-  const saveEdit = async () => {
-    if (!editing) return
-    const value = editName.trim()
+  const save = async () => {
+    const value = name.trim()
     if (!value) return
-    await updateTag(editing.id, { name: value, color: editColor })
-    setEditing(null)
-    showToast('标签已更新', 'success')
+    if (editing) {
+      await updateTag(editing.id, { name: value, color })
+      showToast('标签已更新', 'success')
+    } else {
+      await createTag(value, color)
+      showToast('标签已创建', 'success')
+    }
+    setOpen(false)
   }
 
-  const confirmDelete = async () => {
-    if (!deleting) return
-    await deleteTag(deleting.id)
-    setDeleting(null)
+  const remove = async (tag: Tag) => {
+    if (!window.confirm('确定删除此标签?')) return
+    await deleteTag(tag.id)
     showToast('标签已删除')
   }
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <div>
-          <p className="eyebrow">标签管理</p>
-          <h1>{tags.length} 个标签</h1>
-        </div>
-        <button className="btn btn-ghost btn-icon" onClick={() => navigate(-1)} aria-label="返回">
-          <ArrowLeft size={18} />
-        </button>
-      </header>
+    <div className="page" style={{ gap: 0 }}>
+      <SubPageHeader
+        title="标签管理"
+        onBack={() => navigate(-1)}
+        actions={
+          <button className="btn btn-sm btn-primary" onClick={openCreate}>
+            <Plus size={14} /> 新建
+          </button>
+        }
+      />
 
-      <div className="card">
-        <div className="card-head">
-          <h3>新建标签</h3>
-          <span className="tiny">给题目做跨题集分类</span>
-        </div>
-        <div className="field">
-          <label>名称</label>
-          <input
-            className="input"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') void submitCreate()
-            }}
-            placeholder="例如：高频考点、易错、期末必考"
-          />
-        </div>
-        <div className="field">
-          <label>颜色</label>
-          <div className="swatches">
-            {THEME_COLORS.map((key) => (
-              <button
-                key={key}
-                className="swatch"
-                data-active={color === key}
-                style={{ background: COLORS[key].solid }}
-                onClick={() => setColor(key)}
-                aria-label={COLORS[key].name}
-              />
-            ))}
-          </div>
-        </div>
-        <button className="btn btn-primary btn-block" onClick={submitCreate} disabled={!name.trim()}>
-          <Plus size={16} />
-          创建标签
-        </button>
-      </div>
-
-      {tags.length === 0 ? (
-        <EmptyState
-          icon={<TagsIcon size={24} />}
-          title="还没有标签"
-          description="标签适合标记跨题集的重点，比如「高频考点」「易错题」。"
+      {ordered.length === 0 ? (
+        <LegacyEmptyState
+          icon={<TagIcon size={48} color="var(--ink-3)" strokeWidth={1} />}
+          title="暂无标签"
+          description="创建标签来给题目分类"
         />
       ) : (
-        <div className="card flush">
-          <div className="list" style={{ padding: '0 16px' }}>
-            {tags.map((tag) => {
-              const palette = COLORS[tag.color] ?? COLORS.sky
-              const count = counts.get(tag.id) ?? 0
-              return (
-                <div key={tag.id} className="list-row">
-                  <span
-                    className="type-dot"
-                    style={{ background: palette.bg, color: palette.text, width: 38, height: 38 }}
-                  >
-                    <TagsIcon size={17} />
-                  </span>
-                  <button
-                    className="grow"
-                    style={{ textAlign: 'left', background: 'none', border: 'none' }}
-                    onClick={() => navigate(`/library?tag=${tag.id}`)}
-                  >
-                    <div className="title" style={{ fontWeight: 600 }}>
-                      {tag.name}
-                    </div>
-                    <div className="tiny">{count} 道题</div>
-                  </button>
-                  <button
-                    className="btn btn-ghost btn-icon"
-                    aria-label="编辑标签"
-                    onClick={() => openEdit(tag)}
-                  >
-                    <Pencil size={15} />
-                  </button>
-                  <button
-                    className="btn btn-ghost btn-icon"
-                    aria-label="删除标签"
-                    onClick={() => setDeleting(tag)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                  <button
-                    className="btn btn-ghost btn-icon"
-                    aria-label="查看题目"
-                    onClick={() => navigate(`/library?tag=${tag.id}`)}
-                  >
-                    <ChevronRight size={16} color="var(--ink-3)" />
-                  </button>
+        <div className="zg-list-stack">
+          {ordered.map((tag) => {
+            const palette = COLORS[tag.color] ?? COLORS.sky
+            return (
+              <div className="card zg-tag-item" key={tag.id} style={{ padding: '12px 16px' }}>
+                <span
+                  className="zg-tag-icon"
+                  style={{ background: palette.bg, color: palette.text }}
+                >
+                  <TagIcon size={14} />
+                </span>
+                <div className="zg-tag-main">
+                  <div className="zg-tag-name">{tag.name}</div>
+                  <div className="zg-tag-count">{counts.get(tag.id) ?? 0} 道题目</div>
                 </div>
-              )
-            })}
-          </div>
+                <button
+                  className="btn btn-ghost zg-icon-only"
+                  aria-label="编辑标签"
+                  onClick={() => openEdit(tag)}
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  className="btn btn-ghost zg-icon-only"
+                  aria-label="删除标签"
+                  style={{ color: 'var(--color-rose-deep)' }}
+                  onClick={() => void remove(tag)}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            )
+          })}
         </div>
       )}
 
-      <p className="tiny" style={{ textAlign: 'center' }}>
-        删除标签不会删除题目，只会把标签从题目上移除。
-      </p>
-
-      <Sheet
-        open={!!editing}
-        title="编辑标签"
-        onClose={() => setEditing(null)}
-        footer={
-          <>
-            <button className="btn btn-block" onClick={() => setEditing(null)}>
-              取消
-            </button>
-            <button className="btn btn-primary btn-block" onClick={saveEdit} disabled={!editName.trim()}>
-              保存
-            </button>
-          </>
-        }
-      >
-        <div className="field">
-          <label>名称</label>
+      {open && (
+        <Modal
+          title={editing ? '编辑标签' : '新建标签'}
+          onClose={() => setOpen(false)}
+          actions={
+            <>
+              <button className="btn btn-outline" onClick={() => setOpen(false)}>
+                取消
+              </button>
+              <button className="btn btn-gold" onClick={() => void save()} disabled={!name.trim()}>
+                保存
+              </button>
+            </>
+          }
+        >
           <input
             className="input"
-            value={editName}
-            onChange={(event) => setEditName(event.target.value)}
+            placeholder="标签名称"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            autoFocus
           />
-        </div>
-        <div className="field">
-          <label>颜色</label>
-          <div className="swatches">
-            {THEME_COLORS.map((key) => (
-              <button
-                key={key}
-                className="swatch"
-                data-active={editColor === key}
-                style={{ background: COLORS[key].solid }}
-                onClick={() => setEditColor(key)}
-                aria-label={COLORS[key].name}
-              />
-            ))}
+          <div style={{ marginTop: 12 }}>
+            <label className="zg-field-label" style={{ marginBottom: 8 }}>
+              颜色
+            </label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {THEME_COLORS.map((key) => {
+                const palette = COLORS[key]
+                return (
+                  <button
+                    key={key}
+                    aria-label={palette.name}
+                    onClick={() => setColor(key)}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      background: palette.bg,
+                      border:
+                        color === key ? `2px solid ${palette.text}` : '2px solid transparent',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: palette.text,
+                    }}
+                  >
+                    <TagIcon size={14} />
+                  </button>
+                )
+              })}
+            </div>
           </div>
-        </div>
-      </Sheet>
-
-      <Sheet
-        open={!!deleting}
-        title="删除标签？"
-        onClose={() => setDeleting(null)}
-        footer={
-          <>
-            <button className="btn btn-block" onClick={() => setDeleting(null)}>
-              取消
-            </button>
-            <button className="btn btn-danger btn-block" onClick={confirmDelete}>
-              删除标签
-            </button>
-          </>
-        }
-      >
-        <p className="muted" style={{ fontSize: 14 }}>
-          标签「{deleting?.name}」会从 {counts.get(deleting?.id ?? '') ?? 0} 道题上移除，题目本身不受影响。
-        </p>
-      </Sheet>
+        </Modal>
+      )}
     </div>
   )
 }

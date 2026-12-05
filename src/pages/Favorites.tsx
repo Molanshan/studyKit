@@ -1,140 +1,63 @@
-import { useDeferredValue, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Heart, Play, Search, Star } from 'lucide-react'
-import { db, saveSession, toggleFavorite } from '../lib/db'
-import { buildSearchIndex, filterQuestions } from '../lib/questionQuery'
-import { useAppStore } from '../lib/store'
-import { createId, truncate } from '../lib/utils'
-import { EmptyState, TypeBadge } from '../components/ui'
-import type { PracticeSession, Question } from '../types'
+import { Heart } from 'lucide-react'
+import { db, toggleFavorite } from '../lib/db'
+import { TYPE_META } from '../lib/constants'
+import { truncate } from '../lib/utils'
+import { LegacyEmptyState, SubPageHeader } from '../components/ui'
+import type { Question } from '../types'
 
 export function Favorites() {
   const navigate = useNavigate()
-  const showToast = useAppStore((state) => state.showToast)
-  const [query, setQuery] = useState('')
 
   const questions = useLiveQuery(
-    () => db.questions.toCollection().filter((question) => question.favorite).toArray(),
+    () =>
+      db.questions
+        .filter((question) => !!question.favorite)
+        .toArray()
+        .then((list) => list.sort((a, b) => b.updatedAt - a.updatedAt)),
     [],
     [] as Question[],
   )
-  const deferredQuery = useDeferredValue(query)
-
-  const sorted = useMemo(
-    () => [...questions].sort((a, b) => b.updatedAt - a.updatedAt),
-    [questions],
-  )
-  const searchIndex = useMemo(() => buildSearchIndex(sorted), [sorted])
-  const favorites = useMemo(
-    () => filterQuestions(sorted, { query: deferredQuery }, searchIndex),
-    [sorted, deferredQuery, searchIndex],
-  )
-
-  const startPractice = async () => {
-    if (favorites.length === 0) return
-    const session: PracticeSession = {
-      id: createId('session_'),
-      title: '练习 · 我的收藏',
-      sourceLabel: 'favorite',
-      mode: 'practice',
-      questionIds: favorites.map((question) => question.id),
-      answers: {},
-      selfGrades: {},
-      currentIndex: 0,
-      startedAt: Date.now(),
-      updatedAt: Date.now(),
-      durationSec: 0,
-    }
-    await saveSession(session)
-    navigate(`/practice/session?id=${session.id}`)
-  }
 
   const removeFavorite = async (id: string) => {
     await toggleFavorite(id)
-    showToast('已取消收藏')
   }
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <div>
-          <p className="eyebrow">收藏夹</p>
-          <h1>{favorites.length} 道收藏</h1>
-        </div>
-        <button className="btn btn-ghost btn-icon" onClick={() => navigate(-1)} aria-label="返回">
-          <ArrowLeft size={18} />
-        </button>
-      </header>
+    <div className="page" style={{ gap: 0 }}>
+      <SubPageHeader title="收藏夹" onBack={() => navigate(-1)} bordered />
 
-      <div className="search">
-        <Search size={16} />
-        <input
-          className="input"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="搜索收藏的题目"
-        />
-      </div>
-
-      {favorites.length === 0 ? (
-        <EmptyState
-          icon={<Heart size={24} />}
-          title={query.trim() ? '没有匹配的收藏' : '还没有收藏题目'}
-          description={
-            query.trim()
-              ? '换个关键词试试。'
-              : '刷题时点一下右上角的星标，重点题就会集中到这里。'
-          }
-          action={
-            query.trim() ? (
-              <button className="btn" onClick={() => setQuery('')}>
-                清除搜索
-              </button>
-            ) : (
-              <button className="btn btn-primary" onClick={() => navigate('/library')}>
-                去题库看看
-              </button>
-            )
-          }
+      {questions.length === 0 ? (
+        <LegacyEmptyState
+          icon={<Heart size={48} color="var(--color-lavender)" strokeWidth={1} />}
+          title="收藏夹为空"
+          description="浏览题目时点击心形图标收藏"
         />
       ) : (
-        <>
-          <button className="btn btn-primary btn-block" onClick={startPractice}>
-            <Play size={16} />
-            练习全部收藏（{favorites.length} 题）
-          </button>
-
-          <div className="card flush">
-            <div className="list" style={{ padding: '0 16px' }}>
-              {favorites.map((question) => (
-                <div key={question.id} className="list-row" style={{ cursor: 'pointer' }}>
-                  <button
-                    className="btn btn-ghost btn-icon"
-                    aria-label="取消收藏"
-                    onClick={() => void removeFavorite(question.id)}
-                  >
-                    <Star size={16} fill="currentColor" color="var(--warning)" />
-                  </button>
-                  <button
-                    className="grow"
-                    style={{ textAlign: 'left', background: 'none', border: 'none' }}
-                    onClick={() => navigate(`/question/${question.id}`)}
-                  >
-                    <div className="row" style={{ gap: 6, marginBottom: 4 }}>
-                      <TypeBadge type={question.type} multiple={question.multiple} />
-                      {question.status === 'draft' && <span className="badge warn">待补答案</span>}
-                    </div>
-                    <div className="title" style={{ fontWeight: 600 }}>
-                      {truncate(question.content, 80)}
-                    </div>
-                  </button>
-                  <ChevronRight size={16} color="var(--ink-3)" />
-                </div>
-              ))}
+        <div className="zg-list-stack">
+          {questions.map((question) => (
+            <div className="card zg-list-card" key={question.id}>
+              <div className="tag-row">
+                <span className={`tag tag-${TYPE_META[question.type].color}`}>
+                  {TYPE_META[question.type].label}
+                </span>
+              </div>
+              <div className="question-text">{truncate(question.content, 80)}</div>
+              <div className="zg-card-actions">
+                <button
+                  className="btn btn-sm btn-outline"
+                  onClick={() => navigate(`/question/${question.id}`)}
+                >
+                  查看详情
+                </button>
+                <button className="btn btn-sm btn-ghost" onClick={() => void removeFavorite(question.id)}>
+                  取消收藏
+                </button>
+              </div>
             </div>
-          </div>
-        </>
+          ))}
+        </div>
       )}
     </div>
   )

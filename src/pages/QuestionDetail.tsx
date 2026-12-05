@@ -1,38 +1,123 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
-  ArrowLeft,
-  BookCheck,
-  Check,
   ChevronLeft,
   ChevronRight,
+  Heart,
   Highlighter,
   Pencil,
-  Play,
-  Star,
+  Save,
+  Tag as TagIcon,
   Trash2,
   Underline,
-  Undo2,
-  X,
 } from 'lucide-react'
 import {
   countQuestionsBefore,
   db,
   deleteQuestions,
   getQuestionNeighbors,
-  markMastered,
-  removeWrong,
-  saveSession,
-  toggleFavorite,
   updateQuestion,
 } from '../lib/db'
 import { useAppStore } from '../lib/store'
-import { createId, formatDateTime } from '../lib/utils'
-import { EmptyState, Sheet } from '../components/ui'
-import { QuestionEditor, toEditable, type EditableQuestion } from '../components/QuestionEditor'
-import { QuestionView } from '../components/QuestionView'
-import type { PracticeSession, Question, QuestionAnnotation, QuestionSet, Tag } from '../types'
+import { answerLetters } from '../lib/scoring'
+import { DIFFICULTIES } from '../lib/constants'
+import { SubPageHeader } from '../components/ui'
+import { TagManager } from '../components/TagManager'
+import { COLORS } from '../lib/constants'
+import type { Question, QuestionAnnotation, Tag, ThemeColor } from '../types'
+
+function tagClass(color: ThemeColor): string {
+  return color === 'lilac' ? 'lavender' : color
+}
+
+const TYPE_COLOR: Record<Question['type'], ThemeColor> = {
+  choice: 'sky',
+  fill: 'mint',
+  judge: 'peach',
+  short: 'lemon',
+  term: 'lilac',
+}
+
+function typeTagClass(question: Question): string {
+  const color: ThemeColor =
+    question.type === 'choice' && question.multiple ? 'lilac' : TYPE_COLOR[question.type]
+  return tagClass(color)
+}
+
+const TYPE_LABEL: Record<Question['type'], string> = {
+  choice: '选择题',
+  fill: '填空题',
+  judge: '判断题',
+  short: '简答题',
+  term: '名词解释',
+}
+
+function AutoTextarea({
+  value,
+  onChange,
+  ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  value: string
+  onChange: (event: ChangeEvent<HTMLTextAreaElement>) => void
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    element.style.height = 'auto'
+    element.style.height = `${element.scrollHeight}px`
+  }, [value])
+  return <textarea ref={ref} value={value} onChange={onChange} {...props} />
+}
+
+function renderContent(content: string, annotations: QuestionAnnotation[]) {
+  if (!content) return null
+  const list = [...annotations]
+    .filter((item) => item.start >= 0 && item.end <= content.length && item.end > item.start)
+    .sort((a, b) => a.start - b.start)
+  const nodes: ReactNode[] = []
+  let cursor = 0
+  list.forEach((annotation, index) => {
+    if (annotation.start < cursor) return
+    if (annotation.start > cursor) {
+      nodes.push(<span key={`text-${index}`}>{content.slice(cursor, annotation.start)}</span>)
+    }
+    const text = content.slice(annotation.start, annotation.end)
+    nodes.push(
+      annotation.type === 'highlight' ? (
+        <span
+          key={`mark-${index}`}
+          style={{ background: 'rgba(255, 220, 80, 0.4)', borderRadius: 2, padding: '0 1px' }}
+        >
+          {text}
+        </span>
+      ) : (
+        <span
+          key={`mark-${index}`}
+          style={{
+            textDecoration: 'underline',
+            textUnderlineOffset: 3,
+            textDecorationColor: 'var(--color-lavender-deep)',
+          }}
+        >
+          {text}
+        </span>
+      ),
+    )
+    cursor = annotation.end
+  })
+  if (cursor < content.length) nodes.push(<span key="tail">{content.slice(cursor)}</span>)
+  return nodes
+}
 
 export function QuestionDetail() {
   const { id } = useParams<{ id: string }>()
@@ -44,8 +129,8 @@ export function QuestionDetail() {
     [id],
     undefined,
   )
-  const sets = useLiveQuery(() => db.questionSets.toArray(), [], [] as QuestionSet[])
   const tags = useLiveQuery(() => db.tags.toArray(), [], [] as Tag[])
+  const total = useLiveQuery(() => db.questions.count(), [], 0)
   const position = useLiveQuery(
     () =>
       question && typeof question.order === 'number'
@@ -62,17 +147,15 @@ export function QuestionDetail() {
     [question?.id, question?.order],
     { previous: null as Question | null, next: null as Question | null },
   )
-  const wrong = useLiveQuery(
-    async () => (id ? (await db.wrongQuestions.where('questionId').equals(id).first()) ?? null : null),
-    [id],
-  )
 
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState<EditableQuestion | null>(null)
-  const [draftSetIds, setDraftSetIds] = useState<string[]>([])
-  const [draftTagIds, setDraftTagIds] = useState<string[]>([])
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [note, setNote] = useState('')
+  const [content, setContent] = useState('')
+  const [answer, setAnswer] = useState('')
+  const [explanation, setExplanation] = useState('')
+  const [difficulty, setDifficulty] = useState(3)
+  const [options, setOptions] = useState<Question['options']>([])
+  const [tagIds, setTagIds] = useState<string[]>([])
+  const [tagOpen, setTagOpen] = useState(false)
   const [selection, setSelection] = useState<{
     x: number
     y: number
@@ -83,13 +166,18 @@ export function QuestionDetail() {
 
   useEffect(() => {
     setEditing(false)
-    setConfirmDelete(false)
     setSelection(null)
   }, [id])
 
   useEffect(() => {
-    setNote(question?.note ?? '')
-  }, [question?.id, question?.note])
+    if (!question || editing) return
+    setContent(question.content)
+    setAnswer(question.answer)
+    setExplanation(question.explanation)
+    setDifficulty(question.difficulty ?? 3)
+    setOptions(question.options)
+    setTagIds(question.tags)
+  }, [question?.id, question?.updatedAt, editing])
 
   useEffect(() => {
     const dismiss = () => setSelection(null)
@@ -106,9 +194,9 @@ export function QuestionDetail() {
     }
   }, [])
 
-  const activeWrong = useMemo(
-    () => (wrong && !wrong.masteredAt ? wrong : null),
-    [wrong],
+  const selectedTags = useMemo(
+    () => tags.filter((tag) => tagIds.includes(tag.id)),
+    [tags, tagIds],
   )
 
   if (question === undefined) {
@@ -124,93 +212,76 @@ export function QuestionDetail() {
   if (question === null) {
     return (
       <div className="page">
-        <EmptyState
-          icon={<BookCheck size={24} />}
-          title="题目不存在"
-          description="它可能已经被删除了。"
-          action={
-            <button className="btn btn-primary" onClick={() => navigate('/library')}>
-              返回题库
-            </button>
-          }
-        />
+        <SubPageHeader title="题目详情" onBack={() => navigate(-1)} />
+        <div className="zg-empty-state">
+          <div className="zg-empty-title">题目不存在</div>
+          <div className="zg-empty-desc">它可能已经被删除了。</div>
+        </div>
       </div>
     )
   }
 
-  const previousQuestion = neighbors.previous
-  const nextQuestion = neighbors.next
+  const annotations = question.annotations ?? []
+  const correctLetters = answerLetters(question.answer)
 
-  const openEditor = () => {
-    setDraft(toEditable(question))
-    setDraftSetIds(question.setIds)
-    setDraftTagIds(question.tags)
+  const beginEdit = () => {
+    setContent(question.content)
+    setAnswer(question.answer)
+    setExplanation(question.explanation)
+    setDifficulty(question.difficulty ?? 3)
+    setOptions(question.options)
+    setTagIds(question.tags)
     setEditing(true)
   }
 
-  const saveEdit = async () => {
-    if (!draft) return
-    const blankCount =
-      draft.type === 'fill' ? Math.max(draft.answer.split('|').filter(Boolean).length, 1) : 0
-    const contentChanged = draft.content.trim() !== question.content
+  const save = async () => {
+    const contentChanged = content.trim() !== question.content
     await updateQuestion(question.id, {
-      type: draft.type,
-      multiple: draft.multiple,
-      content: draft.content.trim(),
-      options: draft.options.filter((option) => option.content.trim()),
-      answer: draft.answer.trim(),
-      explanation: draft.explanation.trim(),
-      blankCount,
-      difficulty: draft.difficulty,
-      setIds: draftSetIds,
-      tags: draftTagIds,
-      // 题干变化后旧标注的字符偏移会失效，直接清空
+      content: content.trim(),
+      answer: answer.trim(),
+      explanation: explanation.trim(),
+      difficulty,
+      options,
+      tags: tagIds,
+      blankCount:
+        question.type === 'fill'
+          ? Math.max(answer.split('|').filter(Boolean).length, 1)
+          : question.blankCount,
       ...(contentChanged ? { annotations: [] } : {}),
     })
     setEditing(false)
     showToast('题目已更新', 'success')
   }
 
-  const practiceOne = async () => {
-    const session: PracticeSession = {
-      id: createId('session_'),
-      title: '练习 · 单题',
-      sourceLabel: 'single',
-      mode: 'practice',
-      questionIds: [question.id],
-      answers: {},
-      selfGrades: {},
-      currentIndex: 0,
-      startedAt: Date.now(),
-      updatedAt: Date.now(),
-      durationSec: 0,
-    }
-    await saveSession(session)
-    navigate(`/practice/session?id=${session.id}`)
+  const remove = async () => {
+    if (!window.confirm('确定删除这道题目?')) return
+    await deleteQuestions([question.id])
+    navigate(-1)
+  }
+
+  const toggleFavorite = async () => {
+    await updateQuestion(question.id, { favorite: !question.favorite })
   }
 
   const handleSelection = () => {
-    const el = contentRef.current
+    const element = contentRef.current
     const selected = window.getSelection()
-    if (!el || !selected || selected.isCollapsed || selected.rangeCount === 0) {
+    if (!element || !selected || selected.isCollapsed || selected.rangeCount === 0) {
       setSelection(null)
       return
     }
     const range = selected.getRangeAt(0)
-    if (!el.contains(range.commonAncestorContainer)) {
+    if (!element.contains(range.commonAncestorContainer)) {
       setSelection(null)
       return
     }
     const raw = range.toString()
-    if (!raw.trim()) {
-      setSelection(null)
-      return
-    }
+    if (!raw.trim()) return
     const prefix = range.cloneRange()
-    prefix.selectNodeContents(el)
+    prefix.selectNodeContents(element)
     prefix.setEnd(range.startContainer, range.startOffset)
-    const start = Math.max(0, Math.min(question.content.length, prefix.toString().length))
-    const end = Math.max(start, Math.min(question.content.length, start + raw.length))
+    const start = Math.max(0, Math.min(content.length, prefix.toString().length))
+    const end = Math.max(start, Math.min(content.length, start + raw.length))
     if (end <= start) return
     const rect = range.getBoundingClientRect()
     setSelection({
@@ -240,98 +311,201 @@ export function QuestionDetail() {
     await updateQuestion(question.id, { annotations: next })
     setSelection(null)
     window.getSelection()?.removeAllRanges()
-    showToast(same?.type === type ? '已取消标注' : '标注已保存', 'success')
   }
 
-  const removeAnnotation = async (annotation: QuestionAnnotation) => {
-    await updateQuestion(question.id, {
-      annotations: (question.annotations ?? []).filter((item) => item !== annotation),
-    })
-    showToast('标注已删除')
+  const go = (target: Question | null) => {
+    if (target) navigate(`/question/${target.id}`, { replace: true })
   }
 
-  const annotations = question.annotations ?? []
+  const currentNo = position + 1
 
   return (
-    <div className="page">
-      <header className="page-head">
-        <div>
-          <p className="eyebrow">题目详情</p>
-          <h1>第 {position + 1} 题</h1>
-        </div>
-        <button className="btn btn-ghost btn-icon" onClick={() => navigate(-1)} aria-label="返回">
-          <ArrowLeft size={18} />
-        </button>
-      </header>
+    <div className="page" style={{ gap: 16, paddingBottom: total > 1 ? 72 : 0 }}>
+      <SubPageHeader
+        title="题目详情"
+        onBack={() => navigate(-1)}
+        actions={
+          <>
+            <button className="btn btn-ghost" onClick={() => void toggleFavorite()} aria-label="收藏">
+              <Heart
+                size={18}
+                fill={question.favorite ? 'var(--color-rose)' : 'none'}
+                color={question.favorite ? 'var(--color-rose)' : 'var(--ink-3)'}
+              />
+            </button>
+            {editing ? (
+              <>
+                <button
+                  className="btn btn-sm btn-outline"
+                  style={{ padding: '6px 12px' }}
+                  onClick={() => setEditing(false)}
+                >
+                  取消
+                </button>
+                <button
+                  className="btn btn-sm btn-gold"
+                  style={{ padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 4 }}
+                  onClick={() => void save()}
+                >
+                  <Save size={14} /> 保存
+                </button>
+              </>
+            ) : (
+              <button
+                className="btn btn-ghost"
+                style={{ color: 'var(--mint-deep)' }}
+                onClick={beginEdit}
+                aria-label="编辑"
+              >
+                <Pencil size={18} />
+              </button>
+            )}
+            <button
+              className="btn btn-ghost"
+              style={{ color: 'var(--color-rose-deep)' }}
+              onClick={() => void remove()}
+              aria-label="删除"
+            >
+              <Trash2 size={18} />
+            </button>
+          </>
+        }
+      />
 
-      <div className="card" onMouseUp={handleSelection} onTouchEnd={handleSelection}>
-        <QuestionView question={question} sets={sets} tags={tags} contentRef={contentRef} />
+      <div style={{ display: 'flex', gap: 6 }}>
+        <span className={`tag tag-${typeTagClass(question)}`}>
+          {question.type === 'choice' && question.multiple
+            ? '多选题'
+            : TYPE_LABEL[question.type]}
+        </span>
+        {editing ? (
+          <select
+            className="input"
+            value={difficulty}
+            onChange={(event) => setDifficulty(Number(event.target.value))}
+            style={{
+              width: 'auto',
+              padding: '3px 10px',
+              fontSize: 12,
+              borderRadius: 50,
+            }}
+          >
+            {DIFFICULTIES.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="tag tag-sky">
+            {DIFFICULTIES.find((item) => item.value === (question.difficulty ?? 3))?.label ?? '中等'}
+          </span>
+        )}
+      </div>
 
-        {wrong && (
-          <div className="alert" style={{ marginTop: 14 }}>
-            <BookCheck size={16} />
-            <span>
-              累计答错 {wrong.wrongCount} 次
-              {wrong.lastWrongAt ? ` · 最近 ${formatDateTime(wrong.lastWrongAt)}` : ''}
-              {wrong.masteredAt ? ' · 已标记掌握' : ''}
-            </span>
+      <div className="card" style={{ padding: 16, position: 'relative' }}>
+        {editing ? (
+          <>
+            <div className="zg-field-label" style={{ fontSize: 13, marginBottom: 8 }}>
+              题目内容
+            </div>
+            <AutoTextarea
+              className="input"
+              value={content}
+              onChange={(event) => setContent(event.target.value)}
+              rows={4}
+              style={{ overflow: 'hidden', resize: 'none' }}
+            />
+          </>
+        ) : (
+          <div
+            ref={contentRef}
+            onMouseUp={handleSelection}
+            onTouchEnd={handleSelection}
+            style={{
+              fontSize: 15,
+              lineHeight: 1.8,
+              color: 'var(--ink)',
+              cursor: 'text',
+              userSelect: 'text',
+              minHeight: 60,
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            {renderContent(question.content, annotations)}
           </div>
         )}
 
-        <p className="tiny" style={{ marginTop: 12 }}>
-          选中题干文字，可添加记号笔或下划线。
-        </p>
+        {selection && !editing && (
+          <div
+            className="annotation-popover"
+            style={{ left: selection.x, top: selection.y }}
+            role="toolbar"
+            aria-label="文字标注"
+          >
+            <button
+              className="btn btn-sm btn-ghost"
+              style={{ background: 'rgba(255, 220, 80, 0.2)' }}
+              onClick={() => void applyAnnotation('highlight')}
+            >
+              <Highlighter size={12} /> 记号笔
+            </button>
+            <button
+              className="btn btn-sm btn-ghost"
+              style={{ textDecoration: 'underline' }}
+              onClick={() => void applyAnnotation('underline')}
+            >
+              <Underline size={12} /> 下划线
+            </button>
+          </div>
+        )}
       </div>
 
-      {selection && (
-        <div
-          className="annotation-popover"
-          style={{ left: selection.x, top: selection.y }}
-          role="toolbar"
-          aria-label="文字标注"
-        >
-          <button className="btn btn-ghost btn-sm" onClick={() => void applyAnnotation('highlight')}>
-            <Highlighter size={13} />
-            记号笔
-          </button>
-          <button className="btn btn-ghost btn-sm" onClick={() => void applyAnnotation('underline')}>
-            <Underline size={13} />
-            下划线
-          </button>
-          <button
-            className="btn btn-ghost btn-icon"
-            onClick={() => setSelection(null)}
-            aria-label="取消标注"
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
       {annotations.length > 0 && (
-        <div className="card">
-          <div className="card-head">
-            <h3>标注记录</h3>
-            <span className="tiny">{annotations.length} 处</span>
+        <div className="card" style={{ padding: 12 }}>
+          <div className="zg-field-label" style={{ fontSize: 13, marginBottom: 6 }}>
+            标注记录 ({annotations.length})
           </div>
-          <div className="annotation-list">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {annotations.map((annotation, index) => (
               <div
-                className="annotation-item"
-                key={`${annotation.start}-${annotation.end}-${annotation.type}-${index}`}
+                key={`${annotation.start}-${annotation.end}-${index}`}
+                style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}
               >
-                <span className={`annotation-kind ${annotation.type}`}>
+                <span
+                  style={{
+                    color:
+                      annotation.type === 'highlight'
+                        ? 'var(--color-sky-deep)'
+                        : 'var(--color-lavender-deep)',
+                    fontWeight: 600,
+                    flexShrink: 0,
+                  }}
+                >
                   {annotation.type === 'highlight' ? '记号笔' : '下划线'}
                 </span>
-                <span className="annotation-text">
+                <span
+                  style={{
+                    flex: 1,
+                    color: 'var(--ink-3)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
                   “{question.content.slice(annotation.start, annotation.end)}”
                 </span>
                 <button
-                  className="btn btn-ghost btn-icon"
+                  className="btn btn-ghost zg-icon-only"
+                  onClick={() =>
+                    void updateQuestion(question.id, {
+                      annotations: annotations.filter((item) => item !== annotation),
+                    })
+                  }
                   aria-label="删除标注"
-                  onClick={() => void removeAnnotation(annotation)}
                 >
-                  <X size={14} />
+                  <Trash2 size={12} />
                 </button>
               </div>
             ))}
@@ -339,205 +513,257 @@ export function QuestionDetail() {
         </div>
       )}
 
-      <div className="card">
-        <div className="card-head">
-          <h3>笔记与标注</h3>
-          <span className="tiny">只保存在本机</span>
+      {question.type === 'choice' && options.length > 0 && !editing && (
+        <div className="card" style={{ padding: 12 }}>
+          <div className="zg-field-label" style={{ fontSize: 13, marginBottom: 8 }}>
+            选项
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {options.map((option, index) => {
+              const active = correctLetters.includes(option.label.toUpperCase())
+              return (
+                <div
+                  key={`${option.label}-${index}`}
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    background: active ? 'var(--color-mint-bg)' : 'var(--bg-secondary)',
+                    fontSize: 13,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {option.label}. {option.content}
+                </div>
+              )
+            })}
+          </div>
         </div>
-        <textarea
-          className="textarea"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="记录易错点、记忆口诀，或老师强调的重点"
-        />
-        <button
-          className="btn btn-soft btn-sm"
-          style={{ marginTop: 10 }}
-          disabled={note === (question.note ?? '')}
-          onClick={async () => {
-            await updateQuestion(question.id, { note: note.trim() })
-            showToast('笔记已保存', 'success')
-          }}
-        >
-          保存笔记
-        </button>
-      </div>
+      )}
 
-      <div className="grid-2">
-        <button
-          className="btn btn-primary"
-          onClick={async () => {
-            await toggleFavorite(question.id)
-            showToast(question.favorite ? '已取消收藏' : '已收藏')
-          }}
-        >
-          <Star size={16} fill={question.favorite ? 'currentColor' : 'none'} />
-          {question.favorite ? '取消收藏' : '收藏'}
-        </button>
-        <button className="btn" onClick={practiceOne}>
-          <Play size={16} />
-          练习这题
-        </button>
-      </div>
+      {editing && question.type === 'choice' && options.length > 0 && (
+        <div>
+          <label className="zg-field-label" style={{ fontSize: 13 }}>
+            选项
+          </label>
+          {options.map((option, index) => (
+            <div key={`${option.label}-${index}`} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+              <span
+                style={{
+                  width: 32,
+                  flex: '0 0 32px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--ink-3)',
+                  fontSize: 13,
+                  fontWeight: 600,
+                }}
+              >
+                {option.label}
+              </span>
+              <input
+                className="input"
+                value={option.content}
+                onChange={(event) =>
+                  setOptions((current) =>
+                    current.map((item, itemIndex) =>
+                      itemIndex === index ? { ...item, content: event.target.value } : item,
+                    ),
+                  )
+                }
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
-      {wrong && (
-        <div className="grid-2">
-          <button
-            className="btn btn-soft"
-            onClick={async () => {
-              await markMastered(question.id, !activeWrong)
-              showToast(activeWrong ? '已标记掌握' : '已移回待复习', 'success')
+      <div>
+        <label className="zg-field-label" style={{ fontSize: 13 }}>
+          正确答案
+        </label>
+        {editing ? (
+          question.type === 'judge' ? (
+            <div style={{ display: 'flex', gap: 8 }}>
+              {['对', '错'].map((value) => (
+                <button
+                  key={value}
+                  className={`btn btn-sm ${answer === value ? 'btn-primary' : 'btn-outline'}`}
+                  style={{ flex: 1 }}
+                  onClick={() => setAnswer(value)}
+                >
+                  {value === '对' ? '√ 正确' : '× 错误'}
+                </button>
+              ))}
+            </div>
+          ) : question.type === 'choice' ? (
+            <input
+              className="input"
+              value={answer}
+              onChange={(event) => setAnswer(event.target.value)}
+              placeholder="输入正确选项字母 (如 A)"
+            />
+          ) : (
+            <AutoTextarea
+              className="input"
+              value={answer}
+              onChange={(event) => setAnswer(event.target.value)}
+              rows={2}
+              placeholder="输入正确答案..."
+              style={{ overflow: 'hidden', resize: 'none' }}
+            />
+          )
+        ) : (
+          <div
+            className="card"
+            style={{
+              padding: 12,
+              fontSize: 15,
+              lineHeight: 1.6,
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
             }}
           >
-            {activeWrong ? <Check size={16} /> : <Undo2 size={16} />}
-            {activeWrong ? '标记已掌握' : '移回待复习'}
-          </button>
+            {answer || '未设置答案'}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label className="zg-field-label" style={{ fontSize: 13 }}>
+          解析
+        </label>
+        {editing ? (
+          <AutoTextarea
+            className="input"
+            value={explanation}
+            onChange={(event) => setExplanation(event.target.value)}
+            rows={3}
+            placeholder="输入解析..."
+            style={{ overflow: 'hidden', resize: 'none' }}
+          />
+        ) : explanation ? (
+          <div
+            className="card"
+            style={{
+              padding: 12,
+              fontSize: 15,
+              lineHeight: 1.6,
+              color: 'var(--ink-2)',
+              whiteSpace: 'pre-wrap',
+            }}
+          >
+            {explanation}
+          </div>
+        ) : (
+          <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>暂无解析</div>
+        )}
+      </div>
+
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <label className="zg-field-label" style={{ fontSize: 13, marginBottom: 0 }}>
+            标签
+          </label>
+          {!editing && (
+            <button
+              className="btn btn-ghost zg-icon-only"
+              style={{ color: 'var(--mint-deep)' }}
+              onClick={() => setTagOpen(true)}
+              aria-label="管理标签"
+            >
+              <TagIcon size={14} />
+            </button>
+          )}
+        </div>
+        {editing ? (
+          tags.length === 0 ? (
+            <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+              暂无标签,{' '}
+              <span
+                style={{ color: 'var(--mint-deep)', cursor: 'pointer' }}
+                onClick={() => navigate('/tags')}
+              >
+                去创建
+              </span>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {tags.map((tag) => {
+                const on = tagIds.includes(tag.id)
+                return (
+                  <button
+                    key={tag.id}
+                    className={`btn btn-sm ${on ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() =>
+                      setTagIds((current) =>
+                        on ? current.filter((id) => id !== tag.id) : [...current, tag.id],
+                      )
+                    }
+                  >
+                    {tag.name}
+                  </button>
+                )
+              })}
+            </div>
+          )
+        ) : selectedTags.length > 0 ? (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {selectedTags.map((tag) => (
+              <span
+                key={tag.id}
+                className={`tag tag-${tagClass(tag.color)}`}
+                style={{
+                  background: COLORS[tag.color]?.bg,
+                  color: COLORS[tag.color]?.text,
+                }}
+              >
+                {tag.name}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+            暂无标签，点击右侧图标添加
+          </div>
+        )}
+      </div>
+
+      {total > 1 && (
+        <div className="zg-question-nav">
           <button
             className="btn btn-ghost"
-            style={{ color: 'var(--danger)' }}
-            onClick={async () => {
-              await removeWrong(question.id)
-              showToast('已从错题本移除')
-            }}
+            onClick={() => go(neighbors.previous)}
+            disabled={!neighbors.previous}
+            style={{ opacity: neighbors.previous ? 1 : 0.5 }}
           >
-            <Trash2 size={16} />
-            移出错题本
+            <ChevronLeft size={18} /> 上一题
+          </button>
+          <span>
+            {currentNo} / {total}
+          </span>
+          <button
+            className="btn btn-ghost"
+            onClick={() => go(neighbors.next)}
+            disabled={!neighbors.next}
+            style={{ opacity: neighbors.next ? 1 : 0.5 }}
+          >
+            下一题 <ChevronRight size={18} />
           </button>
         </div>
       )}
 
-      <div className="grid-2">
-        <button className="btn" onClick={openEditor}>
-          <Pencil size={16} />
-          编辑题目
-        </button>
-        <button className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
-          <Trash2 size={16} />
-          删除题目
-        </button>
-      </div>
-
-      <div className="grid-2">
-        <button
-          className="btn"
-          disabled={!previousQuestion}
-          onClick={() => previousQuestion && navigate(`/question/${previousQuestion.id}`)}
-        >
-          <ChevronLeft size={16} />
-          上一题
-        </button>
-        <button
-          className="btn"
-          disabled={!nextQuestion}
-          onClick={() => nextQuestion && navigate(`/question/${nextQuestion.id}`)}
-        >
-          下一题
-          <ChevronRight size={16} />
-        </button>
-      </div>
-
-      <Sheet
-        open={editing && !!draft}
-        title="编辑题目"
-        onClose={() => setEditing(false)}
-        footer={
-          <>
-            <button className="btn btn-block" onClick={() => setEditing(false)}>
-              取消
-            </button>
-            <button className="btn btn-primary btn-block" onClick={saveEdit} disabled={!draft?.content.trim()}>
-              保存
-            </button>
-          </>
-        }
-      >
-        {draft && (
-          <>
-            <QuestionEditor value={draft} onChange={setDraft} />
-            <div className="field" style={{ marginTop: 14 }}>
-              <label>所属题集</label>
-              {sets.length === 0 ? (
-                <span className="tiny">还没有题集，去题库新建一个吧。</span>
-              ) : (
-                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  {sets.map((set) => {
-                    const active = draftSetIds.includes(set.id)
-                    return (
-                      <button
-                        key={set.id}
-                        className="chip"
-                        data-active={active}
-                        onClick={() =>
-                          setDraftSetIds((ids) =>
-                            active ? ids.filter((item) => item !== set.id) : [...ids, set.id],
-                          )
-                        }
-                      >
-                        {active && <Check size={13} />}
-                        {set.name}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-            <div className="field" style={{ marginTop: 14 }}>
-              <label>标签</label>
-              {tags.length === 0 ? (
-                <span className="tiny">还没有标签，去「我的 → 标签管理」创建。</span>
-              ) : (
-                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  {tags.map((tag) => {
-                    const active = draftTagIds.includes(tag.id)
-                    return (
-                      <button
-                        key={tag.id}
-                        className="chip"
-                        data-active={active}
-                        onClick={() =>
-                          setDraftTagIds((ids) =>
-                            active ? ids.filter((item) => item !== tag.id) : [...ids, tag.id],
-                          )
-                        }
-                      >
-                        {active && <Check size={13} />}
-                        {tag.name}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </Sheet>
-
-      <Sheet
-        open={confirmDelete}
-        title="删除这道题？"
-        onClose={() => setConfirmDelete(false)}
-        footer={
-          <>
-            <button className="btn btn-block" onClick={() => setConfirmDelete(false)}>
-              取消
-            </button>
-            <button
-              className="btn btn-danger btn-block"
-              onClick={async () => {
-                await deleteQuestions([question.id])
-                showToast('题目已删除')
-                navigate('/library', { replace: true })
-              }}
-            >
-              确认删除
-            </button>
-          </>
-        }
-      >
-        <p className="muted" style={{ fontSize: 14 }}>
-          删除后无法恢复，建议先确认已经导出备份。
-        </p>
-      </Sheet>
+      {tagOpen && (
+        <TagManager
+          tags={tags}
+          selected={tagIds}
+          onSave={async (ids) => {
+            await updateQuestion(question.id, { tags: ids })
+            setTagIds(ids)
+            setTagOpen(false)
+          }}
+          onClose={() => setTagOpen(false)}
+        />
+      )}
     </div>
   )
 }

@@ -1,344 +1,358 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, ChevronDown, RotateCcw, X } from 'lucide-react'
-import { db, getQuestionsByIds, saveSession } from '../lib/db'
-import { useAppStore } from '../lib/store'
-import { blankAnswers } from '../lib/scoring'
-import { createId, formatDuration } from '../lib/utils'
-import { EmptyState, Ring, TypeBadge } from '../components/ui'
-import type { Question } from '../types'
+import { ChevronLeft, ChevronRight, Home, Lightbulb, RotateCcw } from 'lucide-react'
+import { db, getQuestionsByIds } from '../lib/db'
+import { TYPE_META } from '../lib/constants'
+import { answerLetters } from '../lib/scoring'
+import { normalizeJudge } from '../lib/parser/classify'
+import { formatTime } from '../lib/utils'
+import { ResultIllustration } from '../components/Illustrations'
+import type { ExamRecord, Question, QuestionType } from '../types'
 
-function myAnswer(question: Question, value: string, selfGrade?: 'correct' | 'wrong'): string {
-  if (question.type === 'short' || question.type === 'term') {
-    if (value) return value
-    if (selfGrade === 'correct') return '自评：已掌握'
-    if (selfGrade === 'wrong') return '自评：未掌握'
-    return '未作答'
-  }
-  if (!value) return '未作答'
-  if (question.type === 'fill') {
-    return value
-      .split('|')
-      .map((part, index) => `${index + 1}. ${part || '（空）'}`)
-      .join('   ')
-  }
-  return value
+const TYPE_ORDER: QuestionType[] = ['choice', 'fill', 'judge', 'term', 'short']
+
+function isSubjective(question: Question): boolean {
+  return question.type === 'short' || question.type === 'term'
 }
 
-function correctAnswer(question: Question): string {
-  if (question.type === 'fill') {
-    return blankAnswers(question)
-      .map((part, index) => `${index + 1}. ${part}`)
-      .join('   ')
-  }
-  return question.answer || '—'
+function isAnswered(record: ExamRecord, question: Question): boolean {
+  return (record.answers[question.id] ?? '').trim() !== ''
+}
+
+function isCorrect(record: ExamRecord, question: Question): boolean {
+  if (isSubjective(question)) return false
+  return (record.scores[question.id] ?? 0) >= 1
+}
+
+function tagStyle(background: string, color: string) {
+  return { background, color }
 }
 
 export function Result() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const showToast = useAppStore((state) => state.showToast)
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [selected, setSelected] = useState<number | null>(null)
+
+  useEffect(() => {
+    setSelected(null)
+  }, [id])
 
   const record = useLiveQuery(
     async () => (id ? ((await db.examRecords.get(id)) ?? null) : null),
     [id],
   )
   const questions = useLiveQuery(
-    async () => {
-      if (!record) return []
-      return getQuestionsByIds(record.questionIds)
-    },
+    async () => (record ? getQuestionsByIds(record.questionIds) : []),
     [record?.id],
     [] as Question[],
   )
 
-  const partialFill = useMemo(() => {
-    if (!record) return 0
-    return record.questionIds.filter((questionId) => {
-      const score = record.scores[questionId] ?? 0
-      return score > 0 && score < 1
-    }).length
-  }, [record])
+  const ordered = useMemo(() => {
+    if (!record) return [] as Question[]
+    const byId = new Map(questions.map((question) => [question.id, question]))
+    return record.questionIds
+      .map((questionId) => byId.get(questionId))
+      .filter((question): question is Question => !!question)
+      .sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type))
+  }, [record, questions])
+
+  const groups = useMemo(
+    () =>
+      TYPE_ORDER.map((type) => ({
+        type,
+        items: ordered
+          .map((question, questionIndex) => ({ question, questionIndex }))
+          .filter(({ question }) => question.type === type),
+      })).filter((group) => group.items.length > 0),
+    [ordered],
+  )
 
   if (record === undefined) {
-    return (
-      <div className="practice-shell">
-        <div className="practice-body" style={{ display: 'grid', placeItems: 'center' }}>
-          <p className="muted">正在加载结果…</p>
-        </div>
-      </div>
-    )
+    return <div className="practice-shell zg-result-shell"><div className="zg-result-loading">加载中...</div></div>
   }
 
   if (!record) {
     return (
-      <div className="practice-shell">
-        <div className="practice-body" style={{ display: 'grid', placeItems: 'center' }}>
-          <EmptyState
-            icon={<X size={24} />}
-            title="找不到这次记录"
-            description="记录可能已经被删除。"
-            action={
-              <button className="btn btn-primary" onClick={() => navigate('/')}>
-                返回首页
-              </button>
-            }
-          />
+      <div className="practice-shell zg-result-shell">
+        <div className="zg-result-loading">
+          <p>考试记录不存在</p>
+          <button className="btn btn-primary" onClick={() => navigate('/')}>
+            返回首页
+          </button>
         </div>
       </div>
     )
   }
 
-  const wrongQuestions = record.wrongIds
-    .map((questionId) => questions.find((question) => question.id === questionId))
-    .filter((question): question is Question => !!question)
-
-  const retryWrong = async () => {
-    if (wrongQuestions.length === 0) return
-    const session = {
-      id: createId('session_'),
-      title: '错题重练',
-      sourceLabel: 'wrong',
-      mode: 'practice' as const,
-      questionIds: wrongQuestions.map((question) => question.id),
-      answers: {},
-      selfGrades: {},
-      currentIndex: 0,
-      startedAt: Date.now(),
-      updatedAt: Date.now(),
-      durationSec: 0,
-    }
-    await saveSession(session)
-    navigate(`/practice/session?id=${session.id}`)
+  if (record.total > 0 && ordered.length === 0) {
+    return <div className="practice-shell zg-result-shell"><div className="zg-result-loading">加载中...</div></div>
   }
 
-  const retryAll = async () => {
-    if (questions.length === 0) return
-    const session = {
-      id: createId('session_'),
-      title: `${record.mode === 'mock' ? '模拟考试' : '练习'} · 再做一遍`,
-      sourceLabel: record.sourceLabel,
-      mode: record.mode,
-      questionIds: questions.map((question) => question.id),
-      answers: {},
-      selfGrades: {},
-      currentIndex: 0,
-      startedAt: Date.now(),
-      updatedAt: Date.now(),
-      durationSec: record.durationSec,
-    }
-    await saveSession(session)
-    navigate(`/practice/session?id=${session.id}`)
-  }
+  const correctCount = record.correctIds?.length ?? record.objectiveCorrect ?? 0
+  const percentage = record.total > 0 ? Math.round((correctCount / record.total) * 100) : 0
+  const pass = percentage >= 60
+  const selectedQuestion = selected === null ? null : ordered[selected]
 
   return (
-    <div className="practice-shell">
-      <div className="practice-top">
-        <button className="btn btn-ghost btn-icon" onClick={() => navigate('/')} aria-label="返回首页">
-          <ArrowLeft size={19} />
-        </button>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 14, fontWeight: 700 }}>{record.title}</div>
-          <div className="tiny">
-            {record.mode === 'mock' ? '模拟练习' : '边答边看'} · {formatDuration(record.elapsedSec)}
+    <div className="practice-shell zg-result-shell">
+      <div className="zg-result-scroll">
+        <div className="zg-result-hero">
+          <ResultIllustration style={{ width: 80, height: 80, margin: '0 auto 12px' }} />
+          <h1 className="gold-title zg-result-title">考试完成</h1>
+          <p className="zg-result-subtitle">
+            {percentage === 0
+              ? '菜就多练!'
+              : pass
+                ? '干得不错, 继续加油!'
+                : '再接再厉, 下次一定更好!'}
+          </p>
+        </div>
+
+        <div className="card-gold zg-result-score">
+          <div
+            className="zg-result-percent"
+            style={{ color: pass ? 'var(--color-mint-deep)' : 'var(--color-rose-deep)' }}
+          >
+            {percentage}%
+          </div>
+          <div className="zg-result-correct">
+            {correctCount} / {record.total} 题正确
+          </div>
+          <div className="zg-result-stats">
+            <div>
+              <strong>{formatTime(record.elapsedSec)}</strong>
+              <span>用时</span>
+            </div>
+            <div>
+              <strong>{record.total}</strong>
+              <span>总题数</span>
+            </div>
+            <div>
+              <strong>{correctCount}</strong>
+              <span>正确</span>
+            </div>
           </div>
         </div>
-        <button className="btn btn-ghost btn-sm" onClick={() => navigate('/')}>
-          首页
-        </button>
+
+        <section className="zg-result-section">
+          <div className="zg-result-section-head">
+            <h2>答题卡</h2>
+            <div className="zg-result-legend">
+              <span><i style={{ background: 'var(--color-mint-deep)' }} />正确</span>
+              <span><i style={{ background: 'var(--color-rose-deep)' }} />错误</span>
+              <span><i style={{ background: 'var(--color-sky)' }} />已作答</span>
+              <span><i className="empty" />未答</span>
+            </div>
+          </div>
+
+          <div className="zg-result-groups">
+            {groups.map((group) => (
+              <div key={group.type}>
+                <div className="zg-result-group-label">{TYPE_META[group.type].label}</div>
+                <div className="zg-result-grid">
+                  {group.items.map(({ question, questionIndex }) => {
+                    const subjective = isSubjective(question)
+                    const answered = isAnswered(record, question)
+                    const correct = answered && isCorrect(record, question)
+                    const state = !answered
+                      ? 'empty'
+                      : subjective
+                        ? 'answered'
+                        : correct
+                          ? 'correct'
+                          : 'wrong'
+                    return (
+                      <button
+                        key={question.id}
+                        className="zg-result-cell"
+                        data-state={state}
+                        data-selected={selected === questionIndex}
+                        onClick={() =>
+                          setSelected((previous) =>
+                            previous === questionIndex ? null : questionIndex,
+                          )
+                        }
+                      >
+                        {questionIndex + 1}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {selectedQuestion && selected !== null && (
+          <ResultDetail
+            record={record}
+            question={selectedQuestion}
+            index={selected}
+            total={ordered.length}
+            onSelect={setSelected}
+          />
+        )}
       </div>
 
-      <div className="practice-body">
-        <div className="result-hero">
-          <Ring value={record.score} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: -0.3 }}>
-              {record.score >= 90
-                ? '干得不错'
-                : record.score >= 75
-                  ? '继续加油'
-                  : record.score >= 60
-                    ? '再接再厉'
-                    : record.score >= 40
-                      ? '下次一定更好'
-                      : '菜就多练'}
-            </div>
-            <p className="tiny" style={{ marginTop: 4 }}>
-              共 {record.total} 题，全对 {record.correctIds.length} 题
-            </p>
-            <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-              <span className="badge ok">
-                <Check size={12} />
-                {record.correctIds.length}
-              </span>
-              <span className="badge danger">
-                <X size={12} />
-                {record.wrongIds.length}
-              </span>
-              {partialFill > 0 && <span className="badge warn">部分得分 {partialFill}</span>}
-            </div>
-          </div>
-        </div>
+      <footer className="zg-result-foot">
+        <button className="btn btn-outline" onClick={() => navigate('/')}>
+          <Home size={16} /> 返回首页
+        </button>
+        <button className="btn btn-gold" onClick={() => navigate('/practice')}>
+          <RotateCcw size={16} /> 再来一次
+        </button>
+      </footer>
+    </div>
+  )
+}
 
-        <div className="stat-grid">
-          <div className="stat">
-            <strong>{record.objectiveCorrect}</strong>
-            <span>客观题全对</span>
-          </div>
-          <div className="stat">
-            <strong>{record.subjectiveCorrect}</strong>
-            <span>主观题掌握</span>
-          </div>
-          <div className="stat">
-            <strong>{record.total ? Math.round((record.correctIds.length / record.total) * 100) : 0}%</strong>
-            <span>全对率</span>
-          </div>
-        </div>
+function ResultDetail({
+  record,
+  question,
+  index,
+  total,
+  onSelect,
+}: {
+  record: ExamRecord
+  question: Question
+  index: number
+  total: number
+  onSelect: (index: number) => void
+}) {
+  const subjective = isSubjective(question)
+  const answer = record.answers[question.id] ?? ''
+  const answered = answer.trim() !== ''
+  const correct = answered && isCorrect(record, question)
+  const border = subjective
+    ? 'var(--color-sky)'
+    : correct
+      ? 'var(--color-mint-deep)'
+      : 'var(--color-rose-deep)'
 
-        <div className="card">
-          <div className="card-head">
-            <h3>答题卡</h3>
-            <span className="tiny">点数字跳到该题</span>
-          </div>
-          <div className="answer-sheet">
-            {questions.map((question, index) => {
-              const score = record.scores[question.id] ?? 0
-              const answered =
-                !!record.answers[question.id] || !!record.selfGrades[question.id]
-              const state =
-                score >= 1 ? 'correct' : score > 0 ? 'answered' : answered ? 'wrong' : 'empty'
-              return (
-                <button
-                  key={question.id}
-                  className="sheet-cell"
-                  data-state={state}
-                  onClick={() => {
-                    setExpanded((previous) => ({ ...previous, [question.id]: true }))
-                    document
-                      .getElementById(`review-${question.id}`)
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                  }}
-                >
-                  {index + 1}
-                </button>
-              )
-            })}
-          </div>
-          <div className="row" style={{ gap: 14, marginTop: 12, flexWrap: 'wrap' }}>
-            <span className="tiny row" style={{ gap: 5 }}>
-              <span className="badge ok">绿</span> 正确
-            </span>
-            <span className="tiny row" style={{ gap: 5 }}>
-              <span className="badge danger">红</span> 错误
-            </span>
-            <span className="tiny row" style={{ gap: 5 }}>
-              <span className="badge">灰</span> 未答
-            </span>
-          </div>
-        </div>
+  const status = subjective
+    ? answered
+      ? { label: '已作答', ...tagStyle('var(--color-sky-bg)', 'var(--color-sky-deep)') }
+      : { label: '未作答', ...tagStyle('var(--bg-secondary)', 'var(--text-tertiary)') }
+    : correct
+      ? { label: '正确', ...tagStyle('var(--color-mint-bg)', 'var(--color-mint-deep)') }
+      : { label: '错误', ...tagStyle('var(--color-rose-bg)', 'var(--color-rose-deep)') }
 
-        <div className="section-title">
-          <h2>逐题回顾</h2>
-          <span className="tiny">点开看答案与解析</span>
-        </div>
+  const correctLetters = answerLetters(question.answer)
+  const chosenLetters = answerLetters(answer)
+  const expectedJudge = normalizeJudge(question.answer)
+  const chosenJudge = normalizeJudge(answer)
+  const expectedSymbol = expectedJudge === '对' ? '√' : expectedJudge === '错' ? '×' : ''
+  const chosenSymbol = chosenJudge === '对' ? '√' : chosenJudge === '错' ? '×' : ''
 
-        <div className="stack">
-          {questions.map((question, index) => {
-            const score = record.scores[question.id] ?? 0
-            const open = !!expanded[question.id]
+  return (
+    <div className="card zg-result-detail" style={{ borderLeftColor: border }}>
+      <div className="zg-result-detail-tags">
+        <span className="tag tag-sky">第 {index + 1} 题</span>
+        <span className="tag tag-mint">{TYPE_META[question.type].label}</span>
+        <span className="tag" style={{ background: status.background, color: status.color }}>
+          {status.label}
+        </span>
+      </div>
+
+      <div className="zg-result-detail-content">{question.content}</div>
+
+      {question.type === 'choice' && question.options.length > 0 && (
+        <div className="zg-result-options">
+          {question.options.map((option) => {
+            const label = option.label.toUpperCase()
+            const isRight = correctLetters.includes(label)
+            const isChosen = chosenLetters.includes(label)
+            const state = isRight ? 'correct' : isChosen ? 'wrong' : 'plain'
             return (
-              <div className="card" key={question.id} id={`review-${question.id}`} style={{ padding: 0, overflow: 'hidden' }}>
-                <button
-                  className="draft-head"
-                  onClick={() =>
-                    setExpanded((previous) => ({ ...previous, [question.id]: !previous[question.id] }))
-                  }
-                >
-                  <span
-                    className="badge"
-                    style={{
-                      background: score >= 1 ? 'var(--success-soft)' : score > 0 ? 'var(--warning-soft)' : 'var(--danger-soft)',
-                      color: score >= 1 ? 'var(--success)' : score > 0 ? 'var(--warning)' : 'var(--danger)',
-                      flex: '0 0 auto',
-                    }}
-                  >
-                    {index + 1}
-                  </span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="row" style={{ gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
-                      <TypeBadge type={question.type} multiple={question.multiple} />
-                      {score > 0 && score < 1 && (
-                        <span className="badge warn">{Math.round(score * 100)}%</span>
-                      )}
-                      {!record.answers[question.id] && !record.selfGrades[question.id] && (
-                        <span className="badge">未作答</span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: 14, fontWeight: 550 }}>{question.content}</div>
-                  </div>
-                  <ChevronDown
-                    size={17}
-                    color="var(--ink-3)"
-                    style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}
-                  />
-                </button>
-
-                {open && (
-                  <div className="draft-body">
-                    <div>
-                      <div className="tiny">我的答案</div>
-                      <div style={{ fontSize: 14 }}>
-                        {myAnswer(
-                          question,
-                          record.answers[question.id] ?? '',
-                          record.selfGrades[question.id],
-                        )}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="tiny">正确答案</div>
-                      <div style={{ fontSize: 14, fontWeight: 600 }}>{correctAnswer(question)}</div>
-                    </div>
-                    {question.explanation && (
-                      <div>
-                        <div className="tiny">解析</div>
-                        <div style={{ fontSize: 13.5, color: 'var(--ink-2)', whiteSpace: 'pre-wrap' }}>
-                          {question.explanation}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
+              <div key={option.label} className="zg-result-option" data-state={state}>
+                <span className="zg-result-option-key">{label}</span>
+                <span>{option.content}</span>
+                {isRight && <em>✓ 正确</em>}
+                {!isRight && isChosen && <em>✗ 你的答案</em>}
               </div>
             )
           })}
         </div>
+      )}
 
-        <div className="stack" style={{ marginTop: 18 }}>
-          <button className="btn btn-primary btn-block" onClick={retryAll}>
-            <RotateCcw size={17} />
-            再做一遍
-          </button>
-          {wrongQuestions.length > 0 && (
-            <button className="btn btn-soft btn-block" onClick={retryWrong}>
-              重练这 {wrongQuestions.length} 道错题
-            </button>
-          )}
-          <button
-            className="btn btn-block"
-            onClick={() => {
-              showToast('结果已保存到错题本')
-              navigate('/wrong')
-            }}
-          >
-            查看错题本
-          </button>
-          <button className="btn btn-ghost btn-block" onClick={() => navigate('/')}>
-            返回首页
-          </button>
+      {question.type === 'judge' && (
+        <div className="zg-result-judge">
+          {(['√', '×'] as const).map((value) => {
+            const isRight = expectedSymbol === value
+            const isChosen = chosenSymbol === value
+            const state = isRight ? 'correct' : isChosen ? 'wrong' : 'plain'
+            return (
+              <div key={value} className="zg-result-judge-item" data-state={state}>
+                {value === '√' ? '√ 正确' : '× 错误'}
+                {isRight && <span>✓ 正确答案</span>}
+                {!isRight && isChosen && <span>✗ 你的答案</span>}
+              </div>
+            )
+          })}
         </div>
+      )}
+
+      {question.type === 'fill' && (
+        <div className="zg-result-answer-lines">
+          <div>
+            正确答案:{' '}
+            <strong style={{ color: 'var(--color-mint-deep)' }}>{question.answer || '未设置'}</strong>
+          </div>
+          {answered && (
+            <div>
+              你的答案:{' '}
+              <strong
+                style={{
+                  color: correct ? 'var(--color-mint-deep)' : 'var(--color-rose-deep)',
+                }}
+              >
+                {answer}
+              </strong>
+            </div>
+          )}
+        </div>
+      )}
+
+      {subjective && (
+        <div className="zg-result-answer-lines">
+          <div>
+            参考答案:
+            <div className="zg-result-long-answer">{question.answer || '未设置'}</div>
+          </div>
+          {answered && (
+            <div>
+              你的答案:
+              <div className="zg-result-user-answer">{answer}</div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {question.explanation && (subjective ? answered : !correct) && (
+        <div className="zg-result-explain">
+          <div className="zg-result-explain-head">
+            <Lightbulb size={12} /> 解析
+          </div>
+          <div>{question.explanation}</div>
+        </div>
+      )}
+
+      <div className="zg-result-detail-nav">
+        <button
+          className="btn btn-ghost"
+          disabled={index === 0}
+          onClick={() => onSelect(index - 1)}
+        >
+          <ChevronLeft size={14} /> 上一题
+        </button>
+        <button
+          className="btn btn-ghost"
+          disabled={index >= total - 1}
+          onClick={() => onSelect(index + 1)}
+        >
+          下一题 <ChevronRight size={14} />
+        </button>
       </div>
     </div>
   )
