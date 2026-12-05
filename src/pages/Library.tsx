@@ -353,7 +353,7 @@ export function Library() {
                             }}
                             style={{
                               color: question.setIds.includes(activeSet.id)
-                                ? 'var(--mint-deep)'
+                                ? 'var(--accent-text)'
                                 : 'var(--ink-3)',
                             }}
                           >

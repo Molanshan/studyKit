@@ -158,8 +158,6 @@ export const QUESTION_VIEWS: QuestionView[] = [
 ]
 
 export const DEFAULT_SETTINGS = {
-  accent: 'mint' as ThemeColor,
-  dark: false,
   autoNext: true,
   caseSensitive: false,
   partialFill: true,

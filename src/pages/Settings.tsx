@@ -1,6 +1,5 @@
 import { ArrowLeft, Check, Info } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { COLORS, THEME_COLORS } from '../lib/constants'
 import { useAppStore } from '../lib/store'
 import { SettingRow } from '../components/ui'
 
@@ -34,29 +33,6 @@ export function SettingsPage() {
           </div>
         </div>
       </header>
-
-      <div className="card">
-        <div className="card-head">
-          <h3>主题色</h3>
-          <span className="tiny">{COLORS[settings.accent]?.name}</span>
-        </div>
-        <div className="swatches">
-          {THEME_COLORS.map((key) => (
-            <button
-              key={key}
-              className="swatch"
-              data-active={settings.accent === key}
-              style={{ background: COLORS[key].solid }}
-              onClick={() => updateSettings({ accent: key })}
-              aria-label={COLORS[key].name}
-            />
-          ))}
-        </div>
-        <div className="divider" style={{ margin: '16px 0' }} />
-        <SettingRow label="深色模式" description="夜间刷题更省眼">
-          <Toggle on={settings.dark} onChange={(dark) => updateSettings({ dark })} />
-        </SettingRow>
-      </div>
 
       <div className="card">
         <div className="card-head">

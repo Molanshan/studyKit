@@ -353,7 +353,7 @@ export function QuestionDetail() {
             ) : (
               <button
                 className="btn btn-ghost"
-                style={{ color: 'var(--mint-deep)' }}
+                style={{ color: 'var(--accent-text)' }}
                 onClick={beginEdit}
                 aria-label="编辑"
               >
@@ -667,7 +667,7 @@ export function QuestionDetail() {
           {!editing && (
             <button
               className="btn btn-ghost zg-icon-only"
-              style={{ color: 'var(--mint-deep)' }}
+              style={{ color: 'var(--accent-text)' }}
               onClick={() => setTagOpen(true)}
               aria-label="管理标签"
             >
@@ -680,7 +680,7 @@ export function QuestionDetail() {
             <div style={{ fontSize: 12, color: 'var(--ink-3)' }}>
               暂无标签,{' '}
               <span
-                style={{ color: 'var(--mint-deep)', cursor: 'pointer' }}
+                style={{ color: 'var(--accent-text)', cursor: 'pointer' }}
                 onClick={() => navigate('/tags')}
               >
                 去创建

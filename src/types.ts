@@ -197,8 +197,6 @@ export interface UserStats {
 }
 
 export interface Settings {
-  accent: ThemeColor
-  dark: boolean
   autoNext: boolean
   caseSensitive: boolean
   partialFill: boolean
