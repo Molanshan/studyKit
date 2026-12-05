@@ -143,7 +143,7 @@ export function DebugParser() {
         <label>原始文本（{text.length} 字符）</label>
         <textarea
           className="textarea"
-          style={{ minHeight: 180, fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 12.5 }}
+          style={{ minHeight: 180, fontFamily: 'inherit', fontSize: 12.5 }}
           value={text}
           onChange={(event) => setText(event.target.value)}
           placeholder="粘贴复习题文本，或用上方按钮读取 docx / txt / pdf"

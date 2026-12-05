@@ -41,7 +41,7 @@ export function Layout() {
                 <span className="nav-icon">
                   <Icon size={22} strokeWidth={1.8} />
                 </span>
-                {item.label}
+                <span className="nav-label">{item.label}</span>
               </Link>
             )
           })}
