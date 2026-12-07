@@ -42,9 +42,14 @@ export function Wrong() {
 
       {rows.length === 0 ? (
         <LegacyEmptyState
-          icon={<CircleCheckBig size={48} color="var(--color-mint)" strokeWidth={1} />}
+          icon={<CircleCheckBig size={24} color="var(--success)" strokeWidth={1.6} />}
           title="没有错题"
-          description="继续努力, 保持正确率"
+          description="练题时答错的客观题会自动收进这里"
+          action={
+            <button className="btn btn-sm btn-primary" onClick={() => navigate('/practice')}>
+              去练题
+            </button>
+          }
         />
       ) : (
         <div className="zg-list-stack">

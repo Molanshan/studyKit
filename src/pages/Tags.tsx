@@ -75,17 +75,24 @@ export function Tags() {
         onBack={() => navigate(-1)}
         sector="SECTOR-TAG"
         actions={
-          <button className="btn btn-sm btn-primary" onClick={openCreate}>
-            <Plus size={14} /> 新建
-          </button>
+          ordered.length > 0 ? (
+            <button className="btn btn-sm btn-primary" onClick={openCreate}>
+              <Plus size={14} /> 新建
+            </button>
+          ) : undefined
         }
       />
 
       {ordered.length === 0 ? (
         <LegacyEmptyState
-          icon={<TagIcon size={48} color="var(--ink-3)" strokeWidth={1} />}
+          icon={<TagIcon size={24} color="var(--accent-text)" strokeWidth={1.6} />}
           title="暂无标签"
           description="创建标签来给题目分类"
+          action={
+            <button className="btn btn-sm btn-primary" onClick={openCreate}>
+              <Plus size={13} /> 新建标签
+            </button>
+          }
         />
       ) : (
         <div className="zg-list-stack">

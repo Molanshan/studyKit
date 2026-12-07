@@ -345,7 +345,10 @@ export function PracticeHub() {
 
       {exams.length > 0 && (
         <div className="zg-history">
-          <h2>最近记录</h2>
+          <div className="zg-history-head">
+            <h2>最近记录</h2>
+            <span className="zg-history-count">{exams.length} 条</span>
+          </div>
           {exams.map((exam) => {
             const correct = exam.objectiveCorrect + exam.subjectiveCorrect
             return (

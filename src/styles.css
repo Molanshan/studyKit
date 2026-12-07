@@ -3434,9 +3434,27 @@ ul {
 }
 
 .zg-history h2 {
-  margin-bottom: 12px;
   font-size: 17px;
   font-weight: 700;
+}
+
+.zg-history-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.zg-history-head h2 {
+  margin-bottom: 0;
+}
+
+.zg-history-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
 }
 
 .zg-history-item {
@@ -3623,10 +3641,19 @@ ul {
 }
 
 .zg-profile-section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 10px;
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-2);
+}
+
+.zg-profile-section-title .card-id {
+  font-weight: 500;
+  color: var(--ink-3);
 }
 
 .zg-profile-footer {
@@ -3736,29 +3763,64 @@ ul {
 .zg-empty-state {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 24px;
-  text-align: center;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 18px;
+  padding: 18px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: left;
 }
 
-.zg-empty-state > svg {
-  width: 120px;
-  height: 120px;
-  margin-bottom: 24px;
-  opacity: 0.5;
+.zg-empty-guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 18px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.zg-empty-guide-icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.zg-empty-guide-icon > svg {
+  width: 24px;
+  height: 24px;
+}
+
+.zg-empty-guide-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.zg-empty-guide-action {
+  margin-top: 10px;
 }
 
 .zg-empty-title {
-  margin-bottom: 8px;
-  font-size: 17px;
+  font-size: 14px;
   font-weight: 700;
+  line-height: 1.4;
   color: var(--ink);
 }
 
 .zg-empty-desc {
-  max-width: 240px;
-  font-size: 13px;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.5;
   color: var(--ink-3);
 }
 

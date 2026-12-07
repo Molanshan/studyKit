@@ -187,21 +187,26 @@ export function SubPageHeader({
   )
 }
 
-/** 旧版空态：大号描边图标 + 标题 + 一句说明。 */
+/** 空态引导卡：图标 + 标题 + 说明 + 可选操作，避免整页大空白。 */
 export function LegacyEmptyState({
   icon,
   title,
   description,
+  action,
 }: {
   icon: ReactNode
   title: string
   description: string
+  action?: ReactNode
 }) {
   return (
-    <div className="zg-empty-state">
-      {icon}
-      <div className="zg-empty-title">{title}</div>
-      <div className="zg-empty-desc">{description}</div>
+    <div className="zg-empty-guide">
+      <span className="zg-empty-guide-icon">{icon}</span>
+      <div className="zg-empty-guide-body">
+        <div className="zg-empty-title">{title}</div>
+        <div className="zg-empty-desc">{description}</div>
+        {action ? <div className="zg-empty-guide-action">{action}</div> : null}
+      </div>
     </div>
   )
 }

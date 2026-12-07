@@ -30,9 +30,14 @@ export function Favorites() {
 
       {questions.length === 0 ? (
         <LegacyEmptyState
-          icon={<Heart size={48} color="var(--color-lavender)" strokeWidth={1} />}
+          icon={<Heart size={24} color="var(--vitality-text)" strokeWidth={1.6} />}
           title="收藏夹为空"
-          description="浏览题目时点击心形图标收藏"
+          description="浏览题目时点击心形图标即可收藏"
+          action={
+            <button className="btn btn-sm btn-primary" onClick={() => navigate('/library')}>
+              去题库看看
+            </button>
+          }
         />
       ) : (
         <div className="zg-list-stack">

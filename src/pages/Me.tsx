@@ -211,7 +211,10 @@ export function Me() {
         </div>
 
         <div className="zg-profile-section">
-          <div className="zg-profile-section-title">数据管理</div>
+          <div className="zg-profile-section-title">
+            <span>数据管理</span>
+            <span className="card-id">LOCAL-04</span>
+          </div>
           <div className="zg-profile-list">
             <Row
               icon={<Download size={18} color="var(--accent-solid)" />}
