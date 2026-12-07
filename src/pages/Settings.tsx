@@ -37,6 +37,7 @@ export function SettingsPage() {
       <div className="card">
         <div className="card-head">
           <h3>刷题</h3>
+          <span className="card-id">SAMPLE-PRACTICE</span>
         </div>
         <SettingRow label="答对自动下一题" description="客观题答对后约 0.75 秒自动跳转">
           <Toggle on={settings.autoNext} onChange={(autoNext) => updateSettings({ autoNext })} />
@@ -72,6 +73,7 @@ export function SettingsPage() {
       <div className="card">
         <div className="card-head">
           <h3>判分</h3>
+          <span className="card-id">SAMPLE-GRADE</span>
         </div>
         <SettingRow
           label="填空题逐空给分"
@@ -100,7 +102,10 @@ export function SettingsPage() {
       <div className="card">
         <div className="card-head">
           <h3>题目格式建议</h3>
-          <span className="badge">提高识别率</span>
+          <div className="row" style={{ gap: 8 }}>
+            <span className="card-id">SAMPLE-FORMAT</span>
+            <span className="badge">提高识别率</span>
+          </div>
         </div>
         <div className="stack" style={{ gap: 10 }}>
           {[

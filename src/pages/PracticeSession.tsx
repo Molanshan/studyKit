@@ -261,7 +261,7 @@ export function PracticeSession() {
         <div className="card zg-exam-card">
           <div className="zg-exam-tags">
             <span className="tag tag-sky">第 {index + 1} 题</span>
-            <span className="tag tag-mint">{TYPE_META[current.type].label}</span>
+            <span className="tag tag-mint type-chip">{TYPE_META[current.type].label}</span>
           </div>
 
           <div className="zg-exam-content">{current.content}</div>

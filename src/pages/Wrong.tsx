@@ -38,7 +38,7 @@ export function Wrong() {
 
   return (
     <div className="page" style={{ gap: 0 }}>
-      <SubPageHeader title="错题本" onBack={() => navigate(-1)} bordered />
+      <SubPageHeader title="错题本" onBack={() => navigate(-1)} bordered sector="SECTOR-WRG" />
 
       {rows.length === 0 ? (
         <LegacyEmptyState
@@ -57,7 +57,7 @@ export function Wrong() {
                 style={{ opacity: mastered ? 0.5 : 1 }}
               >
                 <div className="tag-row">
-                  <span className={`tag tag-${TYPE_META[question.type].color}`}>
+                  <span className={`tag tag-${TYPE_META[question.type].color} type-chip`}>
                     {TYPE_META[question.type].label}
                   </span>
                   <span className="tag tag-rose">错 {wrong.wrongCount} 次</span>

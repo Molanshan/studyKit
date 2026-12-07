@@ -162,16 +162,19 @@ export function Me() {
     <div className="zg-profile">
       <div className="zg-profile-top">
         <DecoLeaf style={{ top: -10, right: -15, width: 70, height: 70 }} />
+        <div className="sector-id" style={{ display: 'block', marginBottom: 8 }}>
+          SECTOR-ME
+        </div>
 
         <button className="zg-profile-card" onClick={openProfile}>
           <span className="zg-avatar">
             {displayAvatar ? (
               <img src={displayAvatar} alt="头像" />
             ) : (
-              <UserRound size={28} color="#7cc9a0" />
+              <UserRound size={28} color="var(--accent-solid)" />
             )}
             <span className="zg-avatar-badge">
-              <Camera size={10} color="#fff" />
+              <Camera size={10} color="var(--surface)" />
             </span>
           </span>
           <span className="zg-profile-main">
@@ -185,22 +188,22 @@ export function Me() {
 
         <div className="zg-profile-list">
           <Row
-            icon={<Tag size={18} color="#7bbdd4" />}
-            iconBg="rgba(168, 216, 234, 0.15)"
+            icon={<Tag size={18} color="var(--color-sky-deep)" />}
+            iconBg="var(--color-sky-bg)"
             label="标签管理"
             desc="管理题目标签"
             onClick={() => navigate('/tags')}
           />
           <Row
-            icon={<Heart size={18} color="#a68fd0" />}
-            iconBg="rgba(201, 184, 232, 0.15)"
+            icon={<Heart size={18} color="var(--color-lavender-deep)" />}
+            iconBg="var(--color-lavender-bg)"
             label="我的收藏"
             desc={`${favoriteCount ?? 0} 道题目`}
             onClick={() => navigate('/favorites')}
           />
           <Row
-            icon={<AlertCircle size={18} color="#e88e8e" />}
-            iconBg="rgba(242, 181, 181, 0.15)"
+            icon={<AlertCircle size={18} color="var(--color-rose-deep)" />}
+            iconBg="var(--color-rose-bg)"
             label="错题本"
             desc={`${wrongCount ?? 0} 道错题`}
             onClick={() => navigate('/wrong')}
@@ -211,29 +214,29 @@ export function Me() {
           <div className="zg-profile-section-title">数据管理</div>
           <div className="zg-profile-list">
             <Row
-              icon={<Download size={18} color="#7cc9a0" />}
-              iconBg="rgba(184, 230, 208, 0.15)"
+              icon={<Download size={18} color="var(--accent-solid)" />}
+              iconBg="var(--color-mint-bg)"
               label="导出备份"
               desc="保存为 JSON 文件，换设备不丢题库"
               onClick={doExport}
             />
             <Row
-              icon={<Upload size={18} color="#7bbdd4" />}
-              iconBg="rgba(168, 216, 234, 0.15)"
+              icon={<Upload size={18} color="var(--color-sky-deep)" />}
+              iconBg="var(--color-sky-bg)"
               label="恢复备份"
               desc="从 JSON 备份合并或覆盖当前数据"
               onClick={() => fileRef.current?.click()}
             />
             <Row
-              icon={<Trash2 size={18} color="#7bbdd4" />}
-              iconBg="rgba(168, 216, 234, 0.15)"
+              icon={<Trash2 size={18} color="var(--color-sky-deep)" />}
+              iconBg="var(--color-sky-bg)"
               label="清除缓存"
               desc="清除浏览器缓存，不影响数据"
               onClick={clearCache}
             />
             <Row
-              icon={<Trash2 size={18} color="#e88e8e" />}
-              iconBg="rgba(242, 181, 181, 0.15)"
+              icon={<Trash2 size={18} color="var(--color-rose-deep)" />}
+              iconBg="var(--color-rose-bg)"
               label="清除全部数据"
               desc="删除所有题目、分组、考试记录"
               danger
@@ -284,7 +287,7 @@ export function Me() {
               {avatar ? (
                 <img src={avatar} alt="头像预览" />
               ) : (
-                <UserRound size={28} color="#7cc9a0" />
+                <UserRound size={28} color="var(--accent-solid)" />
               )}
             </span>
             <div>

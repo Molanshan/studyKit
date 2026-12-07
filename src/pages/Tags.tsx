@@ -73,6 +73,7 @@ export function Tags() {
       <SubPageHeader
         title="标签管理"
         onBack={() => navigate(-1)}
+        sector="SECTOR-TAG"
         actions={
           <button className="btn btn-sm btn-primary" onClick={openCreate}>
             <Plus size={14} /> 新建
@@ -160,7 +161,7 @@ export function Tags() {
                     style={{
                       width: 36,
                       height: 36,
-                      borderRadius: 10,
+                      borderRadius: 6,
                       background: palette.bg,
                       border:
                         color === key ? `2px solid ${palette.text}` : '2px solid transparent',

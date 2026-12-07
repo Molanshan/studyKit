@@ -25,11 +25,11 @@ interface Source {
 const TYPE_ORDER: QuestionType[] = ['choice', 'fill', 'judge', 'term', 'short']
 
 const TYPE_COLORS: Record<QuestionType, string> = {
-  choice: '#7cc9a0',
-  fill: '#e8a07a',
-  judge: '#7bbdd4',
-  term: '#e88e8e',
-  short: '#a68fd0',
+  choice: '#8a9a72',
+  fill: '#7a9a64',
+  judge: '#d8a878',
+  term: '#d4bc60',
+  short: '#a89a78',
 }
 
 const TIME_PRESETS = [10, 15, 30, 60]
@@ -167,8 +167,9 @@ export function PracticeHub() {
   return (
     <div className="zg-practice">
       <div className="zg-practice-title">
-        <BookOpen size={22} color="#e8a07a" />
+        <BookOpen size={22} color="var(--accent-solid)" />
         <h1>练题</h1>
+        <span className="sector-id">SECTOR-PRA</span>
       </div>
 
       <div className="zg-segmented">
@@ -204,7 +205,7 @@ export function PracticeHub() {
           <div className="zg-source-wrap">
             <button className="zg-source-button" onClick={() => setSourceOpen((value) => !value)}>
               <span>
-                <FolderInput size={14} color={source.kind === 'all' ? undefined : '#7cc9a0'} />
+                <FolderInput size={14} color={source.kind === 'all' ? undefined : 'var(--accent-solid)'} />
                 {sourceLabel}
               </span>
               <ChevronDown
@@ -361,7 +362,7 @@ export function PracticeHub() {
                 </div>
                 <div
                   className="zg-history-score"
-                  style={{ color: exam.score >= 60 ? '#7cc9a0' : '#e88e8e' }}
+                  style={{ color: exam.score >= 60 ? 'var(--accent-text)' : 'var(--danger)' }}
                 >
                   {exam.score}%
                 </div>
@@ -392,21 +393,21 @@ function ExamIllustration() {
         width="60"
         height="80"
         rx="6"
-        fill="#EDE5F7"
-        stroke="#A68FD0"
+        fill="#E8E2D8"
+        stroke="#A89A78"
         strokeWidth="2"
         strokeLinecap="round"
       />
-      <circle cx="55" cy="55" r="20" fill="none" stroke="#D4A843" strokeWidth="2" />
+      <circle cx="55" cy="55" r="20" fill="none" stroke="#A8842E" strokeWidth="2" />
       <path
         d="M55 42v13l9 5"
-        stroke="#D4A843"
+        stroke="#A8842E"
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path d="M85 25l8-8" stroke="#F5C4A9" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="96" cy="14" r="4" fill="#FBE8DA" stroke="#E8A07A" strokeWidth="1.5" />
+      <path d="M85 25l8-8" stroke="#D8C0A0" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="96" cy="14" r="4" fill="#F0E6D8" stroke="#D8A878" strokeWidth="1.5" />
     </svg>
   )
 }
@@ -498,7 +499,7 @@ function TypeRing({
   })
 
   const activeType = types[selected]
-  const activeColor = activeType ? TYPE_COLORS[activeType] : '#7cc9a0'
+  const activeColor = activeType ? TYPE_COLORS[activeType] : '#7a9a64'
 
   if (types.length === 0) {
     return (

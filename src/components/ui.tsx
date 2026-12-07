@@ -64,7 +64,7 @@ export function Logo({ size = 38 }: { size?: number }) {
       alt={APP_NAME}
       width={size}
       height={size}
-      style={{ borderRadius: size * 0.29, objectFit: 'cover' }}
+      style={{ borderRadius: 6, objectFit: 'cover' }}
     />
   )
 }
@@ -80,7 +80,7 @@ export function TypeBadge({
   const view = QUESTION_VIEWS.find((item) => item.key === key) ?? QUESTION_VIEWS[0]
   const color = COLORS[view.color]
   return (
-    <span className="badge" style={{ background: color.bg, color: color.text }}>
+    <span className="badge badge-type" style={{ background: color.bg, color: color.text }}>
       {view.shortLabel}
     </span>
   )
@@ -163,11 +163,13 @@ export function SubPageHeader({
   onBack,
   actions,
   bordered = false,
+  sector,
 }: {
   title: string
   onBack: () => void
   actions?: ReactNode
   bordered?: boolean
+  sector?: string
 }) {
   return (
     <header className={`zg-subhead ${bordered ? 'bordered' : ''}`}>
@@ -175,7 +177,10 @@ export function SubPageHeader({
         <button className="btn btn-ghost zg-back" onClick={onBack} aria-label="返回">
           <ArrowLeft size={20} />
         </button>
-        <h1>{title}</h1>
+        <div className="zg-subhead-titles">
+          <h1>{title}</h1>
+          {sector ? <span className="sector-id zg-subhead-sector">{sector}</span> : null}
+        </div>
       </div>
       {actions ? <div className="zg-subhead-actions">{actions}</div> : null}
     </header>

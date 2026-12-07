@@ -96,7 +96,7 @@ function renderContent(content: string, annotations: QuestionAnnotation[]) {
       annotation.type === 'highlight' ? (
         <span
           key={`mark-${index}`}
-          style={{ background: 'rgba(255, 220, 80, 0.4)', borderRadius: 2, padding: '0 1px' }}
+          style={{ background: 'rgba(212, 188, 96, 0.4)', borderRadius: 2, padding: '0 1px' }}
         >
           {text}
         </span>
@@ -212,7 +212,7 @@ export function QuestionDetail() {
   if (question === null) {
     return (
       <div className="page">
-        <SubPageHeader title="题目详情" onBack={() => navigate(-1)} />
+        <SubPageHeader title="题目详情" onBack={() => navigate(-1)} sector="SECTOR-Q" />
         <div className="zg-empty-state">
           <div className="zg-empty-title">题目不存在</div>
           <div className="zg-empty-desc">它可能已经被删除了。</div>
@@ -324,6 +324,7 @@ export function QuestionDetail() {
       <SubPageHeader
         title="题目详情"
         onBack={() => navigate(-1)}
+        sector="SECTOR-Q"
         actions={
           <>
             <button className="btn btn-ghost" onClick={() => void toggleFavorite()} aria-label="收藏">
@@ -373,7 +374,7 @@ export function QuestionDetail() {
       />
 
       <div style={{ display: 'flex', gap: 6 }}>
-        <span className={`tag tag-${typeTagClass(question)}`}>
+        <span className={`tag tag-${typeTagClass(question)} type-chip`}>
           {question.type === 'choice' && question.multiple
             ? '多选题'
             : TYPE_LABEL[question.type]}
@@ -387,7 +388,7 @@ export function QuestionDetail() {
               width: 'auto',
               padding: '3px 10px',
               fontSize: 12,
-              borderRadius: 50,
+              borderRadius: 6,
             }}
           >
             {DIFFICULTIES.map((item) => (
@@ -446,7 +447,7 @@ export function QuestionDetail() {
           >
             <button
               className="btn btn-sm btn-ghost"
-              style={{ background: 'rgba(255, 220, 80, 0.2)' }}
+              style={{ background: 'rgba(212, 188, 96, 0.2)' }}
               onClick={() => void applyAnnotation('highlight')}
             >
               <Highlighter size={12} /> 记号笔
@@ -526,7 +527,7 @@ export function QuestionDetail() {
                   key={`${option.label}-${index}`}
                   style={{
                     padding: '8px 12px',
-                    borderRadius: 10,
+                    borderRadius: 6,
                     background: active ? 'var(--color-mint-bg)' : 'var(--bg-secondary)',
                     fontSize: 13,
                     lineHeight: 1.5,

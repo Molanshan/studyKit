@@ -26,7 +26,7 @@ export function Favorites() {
 
   return (
     <div className="page" style={{ gap: 0 }}>
-      <SubPageHeader title="收藏夹" onBack={() => navigate(-1)} bordered />
+      <SubPageHeader title="收藏夹" onBack={() => navigate(-1)} bordered sector="SECTOR-FAV" />
 
       {questions.length === 0 ? (
         <LegacyEmptyState
@@ -39,7 +39,7 @@ export function Favorites() {
           {questions.map((question) => (
             <div className="card zg-list-card" key={question.id}>
               <div className="tag-row">
-                <span className={`tag tag-${TYPE_META[question.type].color}`}>
+                <span className={`tag tag-${TYPE_META[question.type].color} type-chip`}>
                   {TYPE_META[question.type].label}
                 </span>
               </div>

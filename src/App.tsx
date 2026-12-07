@@ -24,7 +24,7 @@ function ThemeSync() {
   useEffect(() => {
     document.documentElement.style.setProperty('--stem-size', `${settings.fontSize}px`)
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', '#FDFBF7')
+    if (meta) meta.setAttribute('content', '#F7F5EC')
   }, [settings.fontSize])
 
   useEffect(() => {

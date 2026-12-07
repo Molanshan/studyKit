@@ -11,24 +11,24 @@ const ENTRIES = [
     icon: Upload,
     label: '添加题目',
     desc: '导入文档或手动添加',
-    color: 'var(--color-mint-bg, #b8e6d026)',
-    accent: '#7cc9a0',
+    color: 'var(--color-mint-bg)',
+    accent: 'var(--accent-solid)',
     to: '/import',
   },
   {
     icon: BookOpen,
     label: '题库浏览',
     desc: '查看和管理所有题目',
-    color: 'rgba(201, 184, 232, 0.15)',
-    accent: '#a68fd0',
+    color: 'var(--color-lavender-bg)',
+    accent: 'var(--color-lavender-deep)',
     to: '/library',
   },
   {
     icon: ClipboardCheck,
     label: '练题',
     desc: '模拟考试和自由练习',
-    color: 'rgba(245, 196, 169, 0.15)',
-    accent: '#e8a07a',
+    color: 'var(--color-peach-bg)',
+    accent: 'var(--color-peach-deep)',
     to: '/practice',
   },
 ] as const
@@ -65,6 +65,7 @@ export function Home() {
           style={{ top: 10, left: -30, width: 50, height: 50, transform: 'rotate(120deg)' }}
         />
         <div style={{ marginBottom: 28 }}>
+          <div className="sector-id">SECTOR-HOME</div>
           <h1 className="zg-home-title">{APP_NAME}</h1>
           <p className="zg-home-sub">今天想复习什么呢</p>
         </div>
@@ -124,7 +125,7 @@ export function Home() {
             {documents.map((doc) => (
               <div className="zg-doc" key={doc.id}>
                 <div className="zg-doc-icon">
-                  <FileText size={18} color="#7bbdd4" />
+                  <FileText size={18} color="var(--color-sky-deep)" />
                 </div>
                 <div className="zg-doc-main">
                   <div className="zg-doc-title">{doc.title}</div>

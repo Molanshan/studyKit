@@ -163,6 +163,7 @@ export function Library() {
           <div className="zg-title-with-count">
             <h1>题库管理</h1>
             <span>{filtered.length} 题</span>
+            <span className="sector-id">SECTOR-LIB</span>
           </div>
           <button
             className={`btn btn-sm ${editMode ? 'btn-danger' : 'btn-outline'}`}
@@ -329,7 +330,7 @@ export function Library() {
                       style={{ paddingRight: questionTags.length > 0 && !editMode ? 32 : 0 }}
                     >
                       <div className="zg-question-tags">
-                        <span className={`tag tag-${typeColor}`}>
+                        <span className={`tag tag-${typeColor} type-chip`}>
                           {question.type === 'choice' && question.multiple ? '多选题' : type.label}
                         </span>
                         <span className={`tag tag-${diff.color}`}>{diff.label}</span>
@@ -436,13 +437,13 @@ export function Library() {
                     style={{
                       width: 40,
                       height: 40,
-                      borderRadius: 16,
+                      borderRadius: 8,
                       border: `2px solid ${newSetIcon === icon ? COLORS[newSetColor].solid : 'var(--line-strong)'}`,
                       background: newSetIcon === icon ? COLORS[newSetColor].solid : 'var(--surface-2)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: newSetIcon === icon ? '#fff' : 'var(--ink-2)',
+                      color: newSetIcon === icon ? 'var(--surface)' : 'var(--ink-2)',
                     }}
                   >
                     <SetGlyph icon={icon} size={18} />
@@ -461,7 +462,7 @@ export function Library() {
                   style={{
                     width: 28,
                     height: 28,
-                    borderRadius: '50%',
+                    borderRadius: 4,
                     background: COLORS[color].solid,
                     border:
                       newSetColor === color
@@ -509,7 +510,7 @@ export function Library() {
                   className="zg-set-option-icon"
                   style={{
                     background: targetSet === set.id ? COLORS[set.color].solid : 'var(--surface-2)',
-                    color: targetSet === set.id ? '#fff' : 'var(--ink-2)',
+                    color: targetSet === set.id ? 'var(--surface)' : 'var(--ink-2)',
                   }}
                 >
                   <SetGlyph icon={set.icon} size={16} />

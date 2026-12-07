@@ -203,7 +203,10 @@ export function DebugParser() {
             <div className="card">
               <div className="card-head">
                 <h3>未识别片段</h3>
-                <span className="badge warn">{result.unparsed.length}</span>
+                <div className="row" style={{ gap: 8 }}>
+                  <span className="card-id">SAMPLE-UNPARSED</span>
+                  <span className="badge warn">{result.unparsed.length}</span>
+                </div>
               </div>
               <div className="stack" style={{ gap: 8 }}>
                 {result.unparsed.map((chunk, index) => (

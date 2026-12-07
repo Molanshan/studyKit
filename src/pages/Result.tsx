@@ -99,6 +99,7 @@ export function Result() {
       <div className="zg-result-scroll">
         <div className="zg-result-hero">
           <ResultIllustration style={{ width: 80, height: 80, margin: '0 auto 12px' }} />
+          <div className="sector-id">SECTOR-RES</div>
           <h1 className="gold-title zg-result-title">考试完成</h1>
           <p className="zg-result-subtitle">
             {percentage === 0
@@ -112,7 +113,7 @@ export function Result() {
         <div className="card-gold zg-result-score">
           <div
             className="zg-result-percent"
-            style={{ color: pass ? 'var(--color-mint-deep)' : 'var(--color-rose-deep)' }}
+            style={{ color: pass ? 'var(--accent-text)' : 'var(--danger)' }}
           >
             {percentage}%
           </div>
@@ -249,7 +250,7 @@ function ResultDetail({
     <div className="card zg-result-detail" style={{ borderLeftColor: border }}>
       <div className="zg-result-detail-tags">
         <span className="tag tag-sky">第 {index + 1} 题</span>
-        <span className="tag tag-mint">{TYPE_META[question.type].label}</span>
+        <span className="tag tag-mint type-chip">{TYPE_META[question.type].label}</span>
         <span className="tag" style={{ background: status.background, color: status.color }}>
           {status.label}
         </span>

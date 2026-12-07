@@ -370,6 +370,7 @@ export function ImportPage() {
               <ArrowLeft size={20} />
             </button>
             <h1>添加题目</h1>
+            <span className="sector-id zg-subhead-sector">SECTOR-IMP</span>
           </div>
           <button
             className="btn btn-ghost"
@@ -378,7 +379,7 @@ export function ImportPage() {
             style={{
               width: 34,
               height: 34,
-              borderRadius: '50%',
+              borderRadius: 6,
               padding: 0,
               display: 'flex',
               alignItems: 'center',
@@ -754,6 +755,7 @@ export function ImportPage() {
             <ArrowLeft size={20} />
           </button>
           <h1>添加题目</h1>
+          <span className="sector-id zg-subhead-sector">SECTOR-IMP</span>
         </div>
       </header>
 
@@ -813,7 +815,7 @@ export function ImportPage() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="zg-parsed-content">{draft.content}</div>
                 <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                  <span className={`tag tag-${TYPE_META[draft.type].color}`}>
+                  <span className={`tag tag-${TYPE_META[draft.type].color} type-chip`}>
                     {TYPE_META[draft.type].label}
                   </span>
                   {draft.explanation && <span className="tag tag-lavender">有解析</span>}
