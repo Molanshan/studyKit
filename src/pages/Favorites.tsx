@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate } from 'react-router-dom'
+import { useGo, useGoBack } from '../lib/go'
 import { Heart } from 'lucide-react'
 import { db, toggleFavorite } from '../lib/db'
 import { TYPE_META } from '../lib/constants'
@@ -7,7 +7,8 @@ import { truncate } from '../lib/utils'
 import { LegacyEmptyState, ListSkeleton, SubPageHeader } from '../components/ui'
 
 export function Favorites() {
-  const navigate = useNavigate()
+  const go = useGo()
+  const goBack = useGoBack()
 
   const questions = useLiveQuery(
     () =>
@@ -25,7 +26,7 @@ export function Favorites() {
 
   return (
     <div className="page" style={{ gap: 0 }}>
-      <SubPageHeader title="收藏夹" onBack={() => navigate(-1)} bordered sector="SECTOR-FAV" />
+      <SubPageHeader title="收藏夹" onBack={goBack} bordered sector="SECTOR-FAV" />
 
       {questions === undefined ? (
         <ListSkeleton rows={4} />
@@ -35,7 +36,7 @@ export function Favorites() {
           title="收藏夹为空"
           description="浏览题目时点击心形图标即可收藏"
           action={
-            <button className="btn btn-sm btn-primary" onClick={() => navigate('/library')}>
+            <button className="btn btn-sm btn-primary" onClick={() => go('/library')}>
               去题库看看
             </button>
           }
@@ -53,7 +54,7 @@ export function Favorites() {
               <div className="zg-card-actions">
                 <button
                   className="btn btn-sm btn-outline"
-                  onClick={() => navigate(`/question/${question.id}`)}
+                  onClick={() => go(`/question/${question.id}`)}
                 >
                   查看详情
                 </button>

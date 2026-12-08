@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Home, Lightbulb, RotateCcw } from 'lucide-react'
 import { db, getQuestionsByIds } from '../lib/db'
 import { TYPE_META } from '../lib/constants'
@@ -8,6 +8,7 @@ import { answerLetters } from '../lib/scoring'
 import { normalizeJudge } from '../lib/parser/classify'
 import { formatTime } from '../lib/utils'
 import { ResultIllustration } from '../components/Illustrations'
+import { useGo } from '../lib/go'
 import type { ExamRecord, Question, QuestionType } from '../types'
 
 const TYPE_ORDER: QuestionType[] = ['choice', 'fill', 'judge', 'term', 'short']
@@ -31,7 +32,7 @@ function tagStyle(background: string, color: string) {
 
 export function Result() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const go = useGo()
   const [selected, setSelected] = useState<number | null>(null)
 
   useEffect(() => {
@@ -77,7 +78,7 @@ export function Result() {
       <div className="practice-shell zg-result-shell">
         <div className="zg-result-loading">
           <p>考试记录不存在</p>
-          <button className="btn btn-primary" onClick={() => navigate('/')}>
+          <button className="btn btn-primary" onClick={() => go('/')}>
             返回首页
           </button>
         </div>
@@ -197,10 +198,10 @@ export function Result() {
       </div>
 
       <footer className="zg-result-foot">
-        <button className="btn btn-outline" onClick={() => navigate('/')}>
+        <button className="btn btn-outline" onClick={() => go('/')}>
           <Home size={16} /> 返回首页
         </button>
-        <button className="btn btn-gold" onClick={() => navigate('/practice')}>
+        <button className="btn btn-gold" onClick={() => go('/practice')}>
           <RotateCcw size={16} /> 再来一次
         </button>
       </footer>

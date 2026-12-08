@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import {
   Check,
   ChevronDown,
@@ -17,6 +17,7 @@ import { db, addQuestionsToSet, deleteQuestions, updateQuestion } from '../lib/d
 import { COLORS, QUESTION_TYPES, TYPE_META } from '../lib/constants'
 import { buildSearchIndex, filterQuestions, sortQuestions } from '../lib/questionQuery'
 import { truncate } from '../lib/utils'
+import { useGo } from '../lib/go'
 import { ListSkeleton, SetGlyph } from '../components/ui'
 import { Modal } from '../components/Modal'
 import { TagManager } from '../components/TagManager'
@@ -34,7 +35,7 @@ function difficultyTag(question: Question): { label: string; color: ThemeColor }
 }
 
 export function Library() {
-  const navigate = useNavigate()
+  const go = useGo()
   const [params] = useSearchParams()
 
   const questions = useLiveQuery(() => db.questions.toArray(), [], undefined)
@@ -280,7 +281,7 @@ export function Library() {
             <div className="zg-zero">0</div>
             <div className="zg-empty-title">暂无题目</div>
             <div className="zg-empty-desc">上传文档或手动添加题目</div>
-            <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={() => navigate('/import')}>
+            <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={() => go('/import')}>
               添加题目
             </button>
           </div>
@@ -300,7 +301,7 @@ export function Library() {
                     key={question.id}
                     className={`card zg-question-card ${selected.has(question.id) ? 'selected' : ''}`}
                     onClick={() =>
-                      editMode ? toggleSelect(question.id) : navigate(`/question/${question.id}`)
+                      editMode ? toggleSelect(question.id) : go(`/question/${question.id}`)
                     }
                   >
                     {questionTags.length > 0 && !editMode && (

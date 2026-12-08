@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { HashRouter, Link, Route, Routes } from 'react-router-dom'
+import { Link, RouterProvider, createHashRouter } from 'react-router-dom'
 import { useAppStore } from './lib/store'
 import { requestPersistentStorage } from './lib/db'
 import { Layout } from './components/Layout'
@@ -24,11 +24,18 @@ function ThemeSync() {
   useEffect(() => {
     document.documentElement.style.setProperty('--stem-size', `${settings.fontSize}px`)
     const meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', '#F7F5EC')
+    if (meta) meta.setAttribute('content', '#f8f7f2')
   }, [settings.fontSize])
 
   useEffect(() => {
     void requestPersistentStorage()
+  }, [])
+
+  // View Transitions 只开启一次，之后一直保留，避免切换结束后重新触发进入动画
+  useEffect(() => {
+    if ('startViewTransition' in document) {
+      document.documentElement.classList.add('vt')
+    }
   }, [])
 
   return null
@@ -48,13 +55,6 @@ function NotFound() {
             to="/"
             viewTransition
             onClick={() => {
-              if ('startViewTransition' in document) {
-                document.documentElement.classList.add('vt')
-                window.setTimeout(
-                  () => document.documentElement.classList.remove('vt'),
-                  500,
-                )
-              }
               document.documentElement.dataset.dir = 'back'
             }}
           >
@@ -66,29 +66,34 @@ function NotFound() {
   )
 }
 
+const router = createHashRouter([
+  {
+    element: <Layout />,
+    children: [
+      { path: '/', element: <Home /> },
+      { path: '/library', element: <Library /> },
+      { path: '/import', element: <ImportPage /> },
+      { path: '/practice', element: <PracticeHub /> },
+      { path: '/wrong', element: <Wrong /> },
+      { path: '/favorites', element: <Favorites /> },
+      { path: '/tags', element: <Tags /> },
+      { path: '/question/:id', element: <QuestionDetail /> },
+      { path: '/me', element: <Me /> },
+      { path: '/settings', element: <SettingsPage /> },
+      { path: '/debug/parser', element: <DebugParser /> },
+    ],
+  },
+  { path: '/practice/session', element: <PracticeSession /> },
+  { path: '/result/:id', element: <Result /> },
+  { path: '*', element: <NotFound /> },
+])
+
 export function App() {
   return (
-    <HashRouter>
+    <>
       <ThemeSync />
-      <Routes>
-        <Route element={<Layout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/library" element={<Library />} />
-          <Route path="/import" element={<ImportPage />} />
-          <Route path="/practice" element={<PracticeHub />} />
-          <Route path="/wrong" element={<Wrong />} />
-          <Route path="/favorites" element={<Favorites />} />
-          <Route path="/tags" element={<Tags />} />
-          <Route path="/question/:id" element={<QuestionDetail />} />
-          <Route path="/me" element={<Me />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/debug/parser" element={<DebugParser />} />
-        </Route>
-        <Route path="/practice/session" element={<PracticeSession />} />
-        <Route path="/result/:id" element={<Result />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <RouterProvider router={router} />
       <Toast />
-    </HashRouter>
+    </>
   )
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Check,
@@ -12,6 +12,7 @@ import { db, clearSession, finishExam, getQuestionsByIds, saveSession } from '..
 import { useAppStore } from '../lib/store'
 import { answerLetters, gradeQuestion } from '../lib/scoring'
 import { TYPE_META } from '../lib/constants'
+import { useGo } from '../lib/go'
 import type { ExamRecord, Question, QuestionType } from '../types'
 
 /** 旧版答题卡按「选择 → 填空 → 判断 → 名词解释 → 简答」分组。 */
@@ -27,7 +28,7 @@ function clock(seconds: number): string {
 export function PracticeSession() {
   const [params] = useSearchParams()
   const sessionId = params.get('id')
-  const navigate = useNavigate()
+  const go = useGo()
   const settings = useAppStore((state) => state.settings)
 
   const session = useLiveQuery(
@@ -162,13 +163,13 @@ export function PracticeSession() {
     try {
       await finishExam({ record, wrongBlanks })
       await clearSession(active.id)
-      navigate(`/result/${record.id}`, { replace: true })
+      go(`/result/${record.id}`, { replace: true })
     } catch (error) {
       console.error('提交练习失败:', error)
       setFinishing(false)
       window.alert('提交失败，请重试')
     }
-  }, [answers, finishing, navigate, questions, settings])
+  }, [answers, finishing, go, questions, settings])
 
   useEffect(() => {
     if (remainingSec === null || remainingSec > 0) return
@@ -227,7 +228,7 @@ export function PracticeSession() {
       <div className="practice-shell zg-exam-shell">
         <div className="zg-exam-loading">
           <p>考试记录不存在</p>
-          <button className="btn btn-primary" onClick={() => navigate('/practice')}>
+          <button className="btn btn-primary" onClick={() => go('/practice')}>
             返回
           </button>
         </div>

@@ -8,7 +8,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import {
   ChevronLeft,
   ChevronRight,
@@ -28,6 +28,7 @@ import {
   updateQuestion,
 } from '../lib/db'
 import { useAppStore } from '../lib/store'
+import { useGo, useGoBack } from '../lib/go'
 import { answerLetters } from '../lib/scoring'
 import { DIFFICULTIES } from '../lib/constants'
 import { SubPageHeader } from '../components/ui'
@@ -121,7 +122,8 @@ function renderContent(content: string, annotations: QuestionAnnotation[]) {
 
 export function QuestionDetail() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const go = useGo()
+  const goBack = useGoBack()
   const showToast = useAppStore((state) => state.showToast)
 
   const question = useLiveQuery(
@@ -212,7 +214,7 @@ export function QuestionDetail() {
   if (question === null) {
     return (
       <div className="page">
-        <SubPageHeader title="题目详情" onBack={() => navigate(-1)} sector="SECTOR-Q" />
+        <SubPageHeader title="题目详情" onBack={goBack} sector="SECTOR-Q" />
         <div className="zg-empty-state">
           <div className="zg-empty-title">题目不存在</div>
           <div className="zg-empty-desc">它可能已经被删除了。</div>
@@ -256,7 +258,7 @@ export function QuestionDetail() {
   const remove = async () => {
     if (!window.confirm('确定删除这道题目?')) return
     await deleteQuestions([question.id])
-    navigate(-1)
+    goBack()
   }
 
   const toggleFavorite = async () => {
@@ -313,8 +315,8 @@ export function QuestionDetail() {
     window.getSelection()?.removeAllRanges()
   }
 
-  const go = (target: Question | null) => {
-    if (target) navigate(`/question/${target.id}`, { replace: true })
+  const jumpTo = (target: Question | null) => {
+    if (target) go(`/question/${target.id}`, { replace: true })
   }
 
   const currentNo = position + 1
@@ -323,7 +325,7 @@ export function QuestionDetail() {
     <div className="page" style={{ gap: 16, paddingBottom: total > 1 ? 72 : 0 }}>
       <SubPageHeader
         title="题目详情"
-        onBack={() => navigate(-1)}
+        onBack={goBack}
         sector="SECTOR-Q"
         actions={
           <>
@@ -682,7 +684,7 @@ export function QuestionDetail() {
               暂无标签,{' '}
               <span
                 style={{ color: 'var(--accent-text)', cursor: 'pointer' }}
-                onClick={() => navigate('/tags')}
+                onClick={() => go('/tags')}
               >
                 去创建
               </span>
@@ -733,7 +735,7 @@ export function QuestionDetail() {
         <div className="zg-question-nav">
           <button
             className="btn btn-ghost"
-            onClick={() => go(neighbors.previous)}
+            onClick={() => jumpTo(neighbors.previous)}
             disabled={!neighbors.previous}
             style={{ opacity: neighbors.previous ? 1 : 0.5 }}
           >
@@ -744,7 +746,7 @@ export function QuestionDetail() {
           </span>
           <button
             className="btn btn-ghost"
-            onClick={() => go(neighbors.next)}
+            onClick={() => jumpTo(neighbors.next)}
             disabled={!neighbors.next}
             style={{ opacity: neighbors.next ? 1 : 0.5 }}
           >

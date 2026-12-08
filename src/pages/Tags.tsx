@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate } from 'react-router-dom'
+import { useGoBack } from '../lib/go'
 import { Pencil, Plus, Tag as TagIcon, Trash2 } from 'lucide-react'
 import { createTag, db, deleteTag, updateTag } from '../lib/db'
 import { COLORS, THEME_COLORS } from '../lib/constants'
@@ -10,7 +10,7 @@ import { Modal } from '../components/Modal'
 import type { Tag, ThemeColor } from '../types'
 
 export function Tags() {
-  const navigate = useNavigate()
+  const goBack = useGoBack()
   const showToast = useAppStore((state) => state.showToast)
 
   const tagData = useLiveQuery(
@@ -76,7 +76,7 @@ export function Tags() {
     <div className="page" style={{ gap: 0 }}>
       <SubPageHeader
         title="标签管理"
-        onBack={() => navigate(-1)}
+        onBack={goBack}
         sector="SECTOR-TAG"
         actions={
           ordered.length > 0 ? (

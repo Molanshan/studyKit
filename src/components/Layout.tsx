@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { BookOpen, ClipboardCheck, Home, UserRound } from 'lucide-react'
 
@@ -8,20 +8,6 @@ const NAV = [
   { to: '/practice', label: '练题', icon: ClipboardCheck },
   { to: '/me', label: '我的', icon: UserRound },
 ]
-
-/** 仅在点击标签时临时开启 View Transitions，程序化跳转仍走页面自身动画。 */
-let transitionTimer: number | undefined
-
-function markTransition() {
-  if (!('startViewTransition' in document)) return
-  const root = document.documentElement
-  root.classList.add('vt')
-  if (transitionTimer) window.clearTimeout(transitionTimer)
-  transitionTimer = window.setTimeout(() => {
-    root.classList.remove('vt')
-    transitionTimer = undefined
-  }, 500)
-}
 
 const TAB_PATHS = NAV.map((item) => item.to)
 
@@ -46,14 +32,31 @@ export function Layout() {
   const { pathname } = useLocation()
   const navType = useNavigationType()
   const active = tabIndex(pathname)
+  const prevActive = useRef(active)
+
+  // 首次打开应用时让区块依次进入；只执行一次，切换标签不重复
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.add('boot')
+    const timer = window.setTimeout(() => root.classList.remove('boot'), 700)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   // 切换前把滚动位置归零，避免过渡中途产生位置跳变
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
     if (navType === 'POP') {
-      document.documentElement.dataset.dir = 'back'
+      const root = document.documentElement
+      root.dataset.dir = 'back'
+      if (prevActive.current >= 0 && active >= 0) {
+        root.style.setProperty(
+          '--nav-slide-x',
+          `${(active - prevActive.current) * 100}%`,
+        )
+      }
     }
-  }, [pathname, navType])
+    prevActive.current = active
+  }, [pathname, navType, active])
 
   return (
     <div className="shell">
@@ -76,10 +79,20 @@ export function Layout() {
                 to={item.to}
                 viewTransition
                 data-active={tabIndex(item.to) === active}
-                onClick={() => {
-                  markTransition()
+                onClick={(event) => {
+                  const target = tabIndex(item.to)
+                  // 已经在当前标签时不再压入历史、也不再播放一次切换
+                  if (target === active) {
+                    event.preventDefault()
+                    return
+                  }
                   document.documentElement.dataset.dir =
-                    tabIndex(item.to) > active ? 'forward' : 'back'
+                    target > active ? 'forward' : 'back'
+                  // 指示条在过渡快照里按槽位差滑动
+                  document.documentElement.style.setProperty(
+                    '--nav-slide-x',
+                    `${(target - active) * 100}%`,
+                  )
                 }}
               >
                 <span className="nav-icon">

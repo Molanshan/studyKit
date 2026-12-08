@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useGoBack } from '../lib/go'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -25,7 +25,7 @@ const SAMPLES: Array<{ label: string; text: string }> = [
 ]
 
 export function DebugParser() {
-  const navigate = useNavigate()
+  const goBack = useGoBack()
   const showToast = useAppStore((state) => state.showToast)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -95,7 +95,7 @@ export function DebugParser() {
     <div className="page">
       <header className="page-head">
         <div className="row" style={{ gap: 10 }}>
-          <button className="btn btn-ghost btn-icon" onClick={() => navigate(-1)} aria-label="返回">
+          <button className="btn btn-ghost btn-icon" onClick={goBack} aria-label="返回">
             <ArrowLeft size={19} />
           </button>
           <div>

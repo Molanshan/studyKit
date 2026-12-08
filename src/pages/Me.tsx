@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate } from 'react-router-dom'
+import { useGo } from '../lib/go'
 import {
   AlertCircle,
   Camera,
@@ -52,7 +52,7 @@ function Row({ icon, iconBg, label, desc, danger, onClick }: RowProps) {
 }
 
 export function Me() {
-  const navigate = useNavigate()
+  const go = useGo()
   const settings = useAppStore((state) => state.settings)
   const updateSettings = useAppStore((state) => state.updateSettings)
 
@@ -192,21 +192,21 @@ export function Me() {
             iconBg="var(--color-sky-bg)"
             label="标签管理"
             desc="管理题目标签"
-            onClick={() => navigate('/tags')}
+            onClick={() => go('/tags')}
           />
           <Row
             icon={<Heart size={18} color="var(--color-lavender-deep)" />}
             iconBg="var(--color-lavender-bg)"
             label="我的收藏"
             desc={`${favoriteCount ?? 0} 道题目`}
-            onClick={() => navigate('/favorites')}
+            onClick={() => go('/favorites')}
           />
           <Row
             icon={<AlertCircle size={18} color="var(--color-rose-deep)" />}
             iconBg="var(--color-rose-bg)"
             label="错题本"
             desc={`${wrongCount ?? 0} 道错题`}
-            onClick={() => navigate('/wrong')}
+            onClick={() => go('/wrong')}
           />
         </div>
 

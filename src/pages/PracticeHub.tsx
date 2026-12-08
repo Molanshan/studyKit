@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
   BookOpen,
@@ -12,6 +12,7 @@ import {
 import { db, saveSession } from '../lib/db'
 import { TYPE_META } from '../lib/constants'
 import { createId, shuffle } from '../lib/utils'
+import { useGo } from '../lib/go'
 import type { ExamMode, PracticeSession, Question, QuestionType } from '../types'
 
 type HubMode = 'exam' | 'training'
@@ -41,7 +42,7 @@ function parseSource(raw: string | null, setIds: Set<string>): Source {
 }
 
 export function PracticeHub() {
-  const navigate = useNavigate()
+  const go = useGo()
   const [params] = useSearchParams()
 
   const questions = useLiveQuery(() => db.questions.toArray(), [], [] as Question[])
@@ -156,7 +157,7 @@ export function PracticeHub() {
       durationSec: mode === 'exam' ? timeLimit * 60 : 0,
     }
     await saveSession(session)
-    navigate(`/practice/session?id=${session.id}`)
+    go(`/practice/session?id=${session.id}`)
   }
 
   const deleteRecord = async (id: string) => {
@@ -355,7 +356,7 @@ export function PracticeHub() {
               <div
                 key={exam.id}
                 className="card zg-history-item"
-                onClick={() => navigate(`/result/${exam.id}`)}
+                onClick={() => go(`/result/${exam.id}`)}
               >
                 <div className="zg-history-main">
                   <div className="zg-history-title">{exam.title}</div>

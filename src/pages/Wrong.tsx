@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate } from 'react-router-dom'
+import { useGo, useGoBack } from '../lib/go'
 import { CircleCheckBig } from 'lucide-react'
 import { db, markMastered } from '../lib/db'
 import { TYPE_META } from '../lib/constants'
@@ -13,7 +13,8 @@ interface WrongRow {
 }
 
 export function Wrong() {
-  const navigate = useNavigate()
+  const go = useGo()
+  const goBack = useGoBack()
 
   const rows = useLiveQuery(
     async () => {
@@ -38,7 +39,7 @@ export function Wrong() {
 
   return (
     <div className="page" style={{ gap: 0 }}>
-      <SubPageHeader title="错题本" onBack={() => navigate(-1)} bordered sector="SECTOR-WRG" />
+      <SubPageHeader title="错题本" onBack={goBack} bordered sector="SECTOR-WRG" />
 
       {rows === undefined ? (
         <ListSkeleton rows={4} />
@@ -48,7 +49,7 @@ export function Wrong() {
           title="没有错题"
           description="练题时答错的客观题会自动收进这里"
           action={
-            <button className="btn btn-sm btn-primary" onClick={() => navigate('/practice')}>
+            <button className="btn btn-sm btn-primary" onClick={() => go('/practice')}>
               去练题
             </button>
           }
@@ -74,7 +75,7 @@ export function Wrong() {
                 <div className="zg-card-actions">
                   <button
                     className="btn btn-sm btn-outline"
-                    onClick={() => navigate(`/question/${question.id}`)}
+                    onClick={() => go(`/question/${question.id}`)}
                   >
                     查看详情
                   </button>

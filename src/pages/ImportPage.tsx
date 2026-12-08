@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useGo, useGoBack } from '../lib/go'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -143,7 +143,8 @@ async function fetchDocument(url: string): Promise<{ text: string; name: string 
 }
 
 export function ImportPage() {
-  const navigate = useNavigate()
+  const go = useGo()
+  const goBack = useGoBack()
   const showToast = useAppStore((state) => state.showToast)
 
   const [step, setStep] = useState<Step>('source')
@@ -276,7 +277,7 @@ export function ImportPage() {
       setManualAnswer('')
       setManualExplanation('')
       setManualDifficulty(3)
-      navigate(-1)
+      goBack()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '保存失败')
     } finally {
@@ -353,7 +354,7 @@ export function ImportPage() {
         source: fileName,
       })
       showToast(`已导入 ${drafts.length} 道题`, 'success')
-      navigate('/library', { replace: true })
+      go('/library', { replace: true })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '导入失败')
     } finally {
@@ -366,7 +367,7 @@ export function ImportPage() {
       <div className="page zg-upload-page" style={{ gap: 0 }}>
         <header className="zg-subhead">
           <div className="zg-subhead-left">
-            <button className="btn btn-ghost zg-back" onClick={() => navigate(-1)} aria-label="返回">
+            <button className="btn btn-ghost zg-back" onClick={goBack} aria-label="返回">
               <ArrowLeft size={20} />
             </button>
             <h1>添加题目</h1>

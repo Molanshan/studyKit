@@ -1,5 +1,5 @@
 import { ArrowLeft, Check, Info } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useGo, useGoBack } from '../lib/go'
 import { useAppStore } from '../lib/store'
 import { SettingRow } from '../components/ui'
 
@@ -16,7 +16,8 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (value: boolean) => v
 }
 
 export function SettingsPage() {
-  const navigate = useNavigate()
+  const go = useGo()
+  const goBack = useGoBack()
   const settings = useAppStore((state) => state.settings)
   const updateSettings = useAppStore((state) => state.updateSettings)
 
@@ -24,7 +25,7 @@ export function SettingsPage() {
     <div className="page">
       <header className="page-head">
         <div className="row" style={{ gap: 10 }}>
-          <button className="btn btn-ghost btn-icon" onClick={() => navigate(-1)} aria-label="返回">
+          <button className="btn btn-ghost btn-icon" onClick={goBack} aria-label="返回">
             <ArrowLeft size={19} />
           </button>
           <div>
@@ -125,7 +126,7 @@ export function SettingsPage() {
           ))}
         </div>
         <div className="divider" style={{ margin: '14px 0' }} />
-        <button className="btn btn-soft btn-block" onClick={() => navigate('/debug/parser')}>
+        <button className="btn btn-soft btn-block" onClick={() => go('/debug/parser')}>
           打开解析器调试
         </button>
       </div>

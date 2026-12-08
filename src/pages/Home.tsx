@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate } from 'react-router-dom'
+import { useGo } from '../lib/go'
 import {
   ArrowRight,
   BookOpen,
@@ -27,7 +27,7 @@ function fileTypeOf(doc: DocumentRecord): string {
 }
 
 export function Home() {
-  const navigate = useNavigate()
+  const go = useGo()
 
   const documents = useLiveQuery(
     () => db.documents.orderBy('createdAt').reverse().limit(5).toArray(),
@@ -82,7 +82,7 @@ export function Home() {
             <span className="home-hero-percent">{progress}%</span>
             <button
               className="home-hero-cta"
-              onClick={() => navigate(`/practice/session?id=${session.id}`)}
+              onClick={() => go(`/practice/session?id=${session.id}`)}
             >
               继续练题 <Play size={12} fill="currentColor" />
             </button>
@@ -101,7 +101,7 @@ export function Home() {
           </p>
           <button
             className="home-hero-cta"
-            onClick={() => navigate(hasQuestions ? '/practice' : '/import')}
+            onClick={() => go(hasQuestions ? '/practice' : '/import')}
           >
             {hasQuestions ? '开始练题' : '去添加题目'} <Play size={12} fill="currentColor" />
           </button>
@@ -109,7 +109,7 @@ export function Home() {
       )}
 
       <div className="home-entries">
-        <button className="home-entry-main" onClick={() => navigate('/practice')}>
+        <button className="home-entry-main" onClick={() => go('/practice')}>
           <span className="home-entry-code">ENTRY // 01</span>
           <span className="home-entry-icon">
             <ClipboardCheck size={24} />
@@ -122,7 +122,7 @@ export function Home() {
         </button>
 
         <div className="home-entry-side">
-          <button className="home-entry-side-card" onClick={() => navigate('/library')}>
+          <button className="home-entry-side-card" onClick={() => go('/library')}>
             <span className="home-entry-icon home-entry-icon-sm">
               <BookOpen size={17} />
             </span>
@@ -131,7 +131,7 @@ export function Home() {
               <span className="home-entry-desc">浏览与管理</span>
             </span>
           </button>
-          <button className="home-entry-side-card" onClick={() => navigate('/import')}>
+          <button className="home-entry-side-card" onClick={() => go('/import')}>
             <span className="home-entry-icon home-entry-icon-sm">
               <Upload size={17} />
             </span>
@@ -156,7 +156,7 @@ export function Home() {
           <span className="home-stat-num">{wrongCount ?? 0}</span>
           <span className="home-stat-label">错题</span>
         </div>
-        <button className="home-stat-more" onClick={() => navigate('/me')}>
+        <button className="home-stat-more" onClick={() => go('/me')}>
           全部统计 <ChevronRight size={12} />
         </button>
       </div>
@@ -164,13 +164,13 @@ export function Home() {
       <section className="home-recent">
         <div className="home-recent-head">
           <h2>最近添加</h2>
-          <button className="home-recent-all" onClick={() => navigate('/library')}>
+          <button className="home-recent-all" onClick={() => go('/library')}>
             全部 <ChevronRight size={13} />
           </button>
         </div>
 
         {documents.length === 0 ? (
-          <button className="home-recent-empty" onClick={() => navigate('/import')}>
+          <button className="home-recent-empty" onClick={() => go('/import')}>
             <span>
               <span className="home-recent-empty-title">还没有题库</span>
               <span className="home-recent-empty-desc">导入第一份复习资料开始</span>

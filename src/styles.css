@@ -401,6 +401,7 @@ ul {
   height: 2px;
   pointer-events: none;
   transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  view-transition-name: nav-indicator;
 }
 
 .nav-indicator::after {
@@ -802,7 +803,7 @@ ul {
 .segmented button[data-active="true"] {
   background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--lift-1);
 }
 
 /* ---------- setup / stepper ---------- */
@@ -1375,7 +1376,7 @@ ul {
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   background: var(--surface);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--lift-2);
 }
 
 .annotation-popover .btn-sm {
@@ -1740,7 +1741,7 @@ ul {
   background: var(--surface);
   border-radius: 8px 8px 0 0;
   padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--lift-3);
   animation: sheet-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -1808,7 +1809,7 @@ ul {
   color: var(--bg);
   font-size: 13.5px;
   font-weight: 600;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--lift-3);
   animation: toast-in 0.2s ease;
 }
 
@@ -2663,7 +2664,7 @@ ul {
   padding: 32px;
   border-radius: 8px;
   background: var(--surface);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--lift-3);
   transform: translate(-50%, -50%);
   animation: modal-in 0.3s ease;
 }
@@ -3246,7 +3247,7 @@ ul {
   margin-top: 4px;
   padding: 6px;
   border-radius: 8px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--lift-2);
 }
 
 .zg-source-option {
@@ -3599,7 +3600,7 @@ ul {
   border: 1px solid var(--accent-line);
   border-radius: 8px;
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--lift-2);
   color: inherit;
   font-family: inherit;
   text-align: left;
@@ -3674,8 +3675,8 @@ ul {
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  background: var(--surface-2);
+  box-shadow: var(--edge), var(--lift-1);
   color: inherit;
   font-family: inherit;
   text-align: left;
@@ -5054,6 +5055,30 @@ button:focus-visible {
   animation: none;
 }
 
+/* 底部导航整体冻结，只让指示条在槽位之间滑过去 */
+::view-transition-group(nav-indicator) {
+  animation: none;
+}
+
+::view-transition-old(nav-indicator) {
+  animation: nav-slide 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+  z-index: 1;
+}
+
+::view-transition-new(nav-indicator) {
+  animation: none;
+  opacity: 0;
+}
+
+@keyframes nav-slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--nav-slide-x, 0%));
+  }
+}
+
 /* 支持 View Transitions 时关掉页面自身的进入动画，避免双重淡入 */
 html.vt .page,
 html.vt .zg-home,
@@ -5111,6 +5136,46 @@ html.vt .zg-profile {
   to {
     opacity: 0;
     transform: translateX(16px);
+  }
+}
+
+/* 首次打开：页面区块依次进入，只加一次 boot 类 */
+html.boot .main > * > * {
+  animation: rise-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+html.boot .main > * > *:nth-child(1) {
+  animation-delay: 0ms;
+}
+
+html.boot .main > * > *:nth-child(2) {
+  animation-delay: 50ms;
+}
+
+html.boot .main > * > *:nth-child(3) {
+  animation-delay: 100ms;
+}
+
+html.boot .main > * > *:nth-child(4) {
+  animation-delay: 150ms;
+}
+
+html.boot .main > * > *:nth-child(5) {
+  animation-delay: 200ms;
+}
+
+html.boot .main > * > *:nth-child(n + 6) {
+  animation-delay: 240ms;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
