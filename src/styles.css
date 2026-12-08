@@ -47,8 +47,6 @@ body,
   --vitality-text: #8a5638;
   --radius: 8px;
   --radius-sm: 4px;
-  --shadow-sm: 0 1px 2px rgba(51, 54, 42, 0.05);
-  --shadow-md: 0 2px 8px rgba(51, 54, 42, 0.06);
   /* 平面系统：浅色底要看得见高度差，最高档 alpha ≥ 0.12 */
   --lift-1: 0 1px 2px rgba(51, 54, 42, 0.08);
   --lift-2: 0 1px 2px rgba(51, 54, 42, 0.08), 0 4px 12px rgba(51, 54, 42, 0.1);
@@ -459,7 +457,7 @@ ul {
   height: 38px;
   border-radius: 8px;
   object-fit: cover;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--lift-1);
 }
 
 .brand-name {
@@ -589,7 +587,7 @@ ul {
   background: var(--surface);
   color: var(--accent-text);
   border: 1px solid var(--accent-line);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--lift-1);
 }
 
 /* ---------- buttons ---------- */
@@ -1236,12 +1234,53 @@ ul {
 /* ---------- practice ---------- */
 
 .practice-shell {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   max-width: 480px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   background: var(--bg);
+}
+
+/* 练题/结果页不在 Layout 内，单独补一层 L0 网格与六边形，保持全站同一底面 */
+.practice-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--accent) 1px, transparent 1px),
+    linear-gradient(90deg, var(--accent) 1px, transparent 1px);
+  background-size: 24px 24px;
+  opacity: 0.07;
+}
+
+.practice-shell::after {
+  content: "";
+  position: absolute;
+  top: 72px;
+  right: -90px;
+  z-index: 0;
+  width: 260px;
+  height: 300px;
+  pointer-events: none;
+  background: var(--accent-soft);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  opacity: 0.9;
+}
+
+.practice-shell > .zg-exam-top,
+.practice-shell > .zg-exam-scroll,
+.practice-shell > .zg-exam-foot,
+.practice-shell > .zg-exam-loading,
+.practice-shell > .zg-result-scroll,
+.practice-shell > .zg-result-foot,
+.practice-shell > .zg-result-loading {
+  position: relative;
+  z-index: 1;
 }
 
 @media (min-width: 900px) {
@@ -1333,7 +1372,7 @@ ul {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--lift-1);
 }
 
 .question-meta {
@@ -1677,7 +1716,7 @@ ul {
   border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--lift-1);
 }
 
 .ring {
@@ -1931,6 +1970,21 @@ ul {
   border-bottom: none;
 }
 
+/* 设置里的数量选择是按钮而不是标签，收成工业风方角 + 等宽数字 */
+.setting-row .chip {
+  min-width: 40px;
+  height: 32px;
+  padding: 0 10px;
+  justify-content: center;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.setting-row .chip[data-active="true"] {
+  box-shadow: var(--edge), var(--lift-1);
+}
+
 .setting-row .label {
   font-size: 14px;
   font-weight: 600;
@@ -1962,7 +2016,57 @@ ul {
 
 .range {
   width: 100%;
-  accent-color: var(--accent);
+  height: 18px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-3);
+}
+
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 2px solid var(--surface);
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: var(--lift-1);
+}
+
+.range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-3);
+}
+
+.range::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--surface);
+  border-radius: 4px;
+  background: var(--accent);
+  box-shadow: var(--lift-1);
+}
+
+.range:focus-visible {
+  outline: none;
+}
+
+.range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .code {
@@ -3062,7 +3166,7 @@ ul {
   border: 1px solid var(--accent-line);
   border-radius: 8px;
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--lift-1);
 }
 
 .zg-practice {
@@ -4589,9 +4693,6 @@ ul {
   --font-body: 15px;
   --font-caption: 13px;
   --font-small: 11px;
-  --shadow-card: var(--shadow-sm);
-  --shadow-float: var(--shadow-md);
-  --shadow-soft: var(--shadow-sm);
   --accent-hover: #7a9a64;
 }
 
@@ -4705,6 +4806,11 @@ ul {
 
 .zg-result-section {
   margin-bottom: 20px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  box-shadow: var(--edge), var(--lift-1);
 }
 
 .zg-result-section-head {
@@ -4755,11 +4861,18 @@ ul {
 .zg-result-groups {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+}
+
+.zg-result-groups > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .zg-result-group-label {
-  margin-bottom: 8px;
+  flex: 0 0 56px;
+  margin-bottom: 0;
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
@@ -4769,8 +4882,9 @@ ul {
 }
 
 .zg-result-grid {
+  flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  grid-template-columns: repeat(auto-fill, 38px);
   gap: 8px;
 }
 
@@ -4782,7 +4896,7 @@ ul {
   justify-content: center;
   border: 2px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--ink-3);
   font-family: inherit;
   font-size: 13px;
@@ -5039,6 +5153,10 @@ button:focus-visible {
 .zg-list-card,
 .card-gold {
   box-shadow: var(--edge), var(--lift-1);
+}
+
+.card-gold.zg-result-score {
+  box-shadow: var(--edge), var(--lift-2);
 }
 
 /* ---------- 页面切换：背景与底部导航静止，页面带方向滑入 ---------- */
