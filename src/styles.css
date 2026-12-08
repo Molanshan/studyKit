@@ -11,58 +11,52 @@ body,
 }
 
 :root {
-  /* 莱茵生命工业风：惨白微暖基底，文字用深橄榄，线条带绿调 */
-  --bg: #f9f8f4;
-  --surface: #fdfdfa;
-  --surface-2: #f2f1e8;
-  --surface-3: #e9e7d9;
+  --bg: #f8f7f2;
+  --surface: #fbfbf7;
+  --surface-2: #f0efe6;
+  --surface-3: #e5e3d4;
   --ink: #33362a;
   --ink-2: #6b6e5a;
   --ink-3: #9a9d85;
-  --line: #efede2;
-  --line-strong: #e3e0cd;
+  --line: #ece9dc;
+  --line-strong: #e0dcc8;
   --accent: #6e8a5a;
-  /* 文字用的深色：填充仍用浅色，文字保证 4.5:1 以上对比度 */
   --accent-text: #3d5a2c;
-  --mint-ink: #2d4a1f;
-  --sky-ink: #3a4630;
-  --rose-ink: #5a2e22;
-  --accent-soft: #edf1e5;
-  --accent-line: #c9d6b6;
+  --accent-soft: #e8eede;
+  --accent-line: #c5d4b0;
   --accent-solid: #7a9a64;
   --accent-pastel: #7a9a64;
-  --primary-bg: #b8d8a0;
-  --primary-ink: #2d4a1f;
-  --primary-line: #b8d8a0;
+  --mint-ink: #2d4a1f;
+  --sky-ink: #3d5a2c;
+  --rose-ink: #7a4a3c;
+  --primary-bg: #c5d4b0;
+  --primary-ink: #3d5a2c;
+  --primary-line: #c5d4b0;
   --mint: #b8d8a0;
   --mint-deep: #6e8a5a;
   --danger: #c06a4a;
   --danger-soft: #f4e0d8;
   --danger-line: #e0bfa8;
   --success: #5a8a4a;
-  --success-soft: #edf1e5;
-  --success-line: #c9d6b6;
+  --success-soft: #e8eede;
+  --success-line: #c5d4b0;
   --warning: #a8842e;
   --warning-soft: #f2ead0;
-  /* 暖橙活力点缀：成就 / 打卡 / 亮点专用，全页 ≤3% */
   --vitality: #c97a3c;
-  --vitality-soft: #f2e3d6;
+  --vitality-soft: #f0e0d0;
   --vitality-text: #8a5638;
-  /* 圆角锐化：去 AI 感最关键的一步 */
   --radius: 8px;
   --radius-sm: 4px;
-  --shadow-sm: 0 1px 2px rgba(51, 54, 42, 0.035);
-  --shadow-md: 0 6px 20px rgba(51, 54, 42, 0.06);
+  --shadow-sm: 0 1px 2px rgba(51, 54, 42, 0.05);
+  --shadow-md: 0 2px 8px rgba(51, 54, 42, 0.06);
   --nav-h: 60px;
-  --desk-bg: #f4f2ea;
-  /* 全站统一宋体：Windows 宋体 / macOS、iOS 宋体 / Android、Linux Noto Serif */
+  --desk-bg: #ece9dc;
   --font-serif: "Songti SC", "STSong", "SimSun", "宋体", "Noto Serif CJK SC",
     "Source Han Serif SC", "Noto Serif SC", "AR PL UMing CN", serif;
-  /* 编号 / 数据 / 进度专用的等宽混排 */
   --font-mono: "JetBrains Mono", "SF Mono", "Roboto Mono", "Cascadia Code",
     "Consolas", monospace;
   --font: var(--font-serif);
-  --font-code: var(--font-serif);
+  --font-code: var(--font-mono);
 }
 
 html {
@@ -164,7 +158,7 @@ ul {
 .page {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 0;
   animation: page-in 0.28s ease both;
 }
 
@@ -310,9 +304,13 @@ ul {
   display: flex;
   align-items: stretch;
   justify-content: space-around;
-  background: var(--surface);
+  background: rgba(248, 247, 242, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid var(--line);
-  box-shadow: 0 -1px 0 var(--line);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 -1px 0 var(--line);
 }
 
 .bottom-nav a {
@@ -457,7 +455,10 @@ ul {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 18px;
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -1px 0 rgba(51, 54, 42, 0.03),
+    0 1px 2px rgba(51, 54, 42, 0.05);
 }
 
 .card.flush {
@@ -483,9 +484,14 @@ ul {
   border-radius: var(--radius);
   padding: 24px;
   color: var(--accent-text);
-  background: var(--surface);
+  background: rgba(251, 251, 247, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--accent-line);
-  box-shadow: var(--shadow-sm);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 2px 8px rgba(51, 54, 42, 0.06),
+    0 0 0 1px var(--accent-line);
 }
 
 /* 用工程网格替代装饰渐变 */
@@ -561,6 +567,7 @@ ul {
 
 .btn-primary:active {
   transform: scale(0.97);
+  box-shadow: inset 0 2px 4px rgba(51, 54, 42, 0.1);
 }
 
 .btn-ghost:active,
@@ -734,7 +741,7 @@ ul {
   height: 34px;
   border: none;
   background: transparent;
-  border-radius: 12px;
+  border-radius: 6px;
   font-size: 13.5px;
   font-weight: 600;
   color: var(--ink-2);
@@ -1200,9 +1207,10 @@ ul {
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  background: rgba(248, 247, 242, 0.88);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .practice-body {
@@ -1393,6 +1401,9 @@ ul {
 
 .option:active {
   transform: scale(0.99);
+  box-shadow:
+    inset 0 2px 4px rgba(51, 54, 42, 0.08),
+    0 0 0 1px var(--accent);
 }
 
 .option[data-state="selected"] {
@@ -2016,12 +2027,17 @@ ul {
   flex-direction: column;
   min-height: 168px;
   padding: 20px;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
   overflow: hidden;
   border: 1px solid var(--accent-line);
   border-radius: 8px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  background: rgba(251, 251, 247, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 2px 8px rgba(51, 54, 42, 0.06),
+    0 0 0 1px var(--accent-line);
 }
 
 .home-hero::before {
@@ -2128,7 +2144,7 @@ ul {
   display: grid;
   grid-template-columns: 1.55fr 1fr;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .home-entry-main,
@@ -2251,7 +2267,7 @@ ul {
   align-items: baseline;
   gap: 20px;
   padding: 2px 2px 0;
-  margin-bottom: 34px;
+  margin-bottom: 28px;
 }
 
 .home-stat {
@@ -2289,6 +2305,10 @@ ul {
 }
 
 /* 最近添加：横向滑动 + 空状态引导卡 */
+.home-recent {
+  margin-top: 8px;
+}
+
 .home-recent-head {
   display: flex;
   align-items: baseline;
@@ -3019,7 +3039,7 @@ ul {
   gap: 6px;
   padding: 10px 0;
   border: none;
-  border-radius: 12px;
+  border-radius: 6px;
   background: transparent;
   color: var(--ink-3);
   font-family: inherit;
@@ -3044,8 +3064,13 @@ ul {
   overflow: hidden;
   border: 1px solid var(--accent-line);
   border-radius: 8px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  background: rgba(251, 251, 247, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 2px 8px rgba(51, 54, 42, 0.06),
+    0 0 0 1px var(--accent-line);
 }
 
 /* 工程网格与六边形：替代柔和装饰 */
@@ -4150,7 +4175,11 @@ ul {
   justify-content: space-between;
   gap: 8px;
   padding: 12px 20px;
+  background: rgba(248, 247, 242, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .zg-exam-back {
@@ -4236,6 +4265,7 @@ ul {
   border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
   font-family: inherit;
   font-size: var(--stem-size, 15px);
   line-height: 1.6;
@@ -4895,6 +4925,24 @@ a:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* 电子屏质感：卡片内嵌高光 + 方向投影 */
+.home-entry-main,
+.home-entry-side-card,
+.home-recent-card,
+.question-card,
+.result-hero,
+.zg-profile-card,
+.zg-result-detail,
+.zg-history-item,
+.zg-tag-item,
+.zg-list-card,
+.card-gold {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -1px 0 rgba(51, 54, 42, 0.03),
+    0 1px 2px rgba(51, 54, 42, 0.05);
 }
 
 @media (prefers-reduced-motion: reduce) {
