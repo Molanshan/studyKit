@@ -4,8 +4,7 @@ import { Heart } from 'lucide-react'
 import { db, toggleFavorite } from '../lib/db'
 import { TYPE_META } from '../lib/constants'
 import { truncate } from '../lib/utils'
-import { LegacyEmptyState, SubPageHeader } from '../components/ui'
-import type { Question } from '../types'
+import { LegacyEmptyState, ListSkeleton, SubPageHeader } from '../components/ui'
 
 export function Favorites() {
   const navigate = useNavigate()
@@ -17,7 +16,7 @@ export function Favorites() {
         .toArray()
         .then((list) => list.sort((a, b) => b.updatedAt - a.updatedAt)),
     [],
-    [] as Question[],
+    undefined,
   )
 
   const removeFavorite = async (id: string) => {
@@ -28,7 +27,9 @@ export function Favorites() {
     <div className="page" style={{ gap: 0 }}>
       <SubPageHeader title="收藏夹" onBack={() => navigate(-1)} bordered sector="SECTOR-FAV" />
 
-      {questions.length === 0 ? (
+      {questions === undefined ? (
+        <ListSkeleton rows={4} />
+      ) : questions.length === 0 ? (
         <LegacyEmptyState
           icon={<Heart size={24} color="var(--vitality-text)" strokeWidth={1.6} />}
           title="收藏夹为空"

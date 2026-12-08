@@ -37,12 +37,27 @@ function ThemeSync() {
 function NotFound() {
   return (
     <div className="shell">
+      <div className="bg-layer" aria-hidden />
       <main className="main">
         <div className="empty" style={{ paddingTop: 80 }}>
           <div className="empty-icon">404</div>
           <h3>页面不存在</h3>
           <p>链接可能已经失效，回首页继续刷题吧。</p>
-          <Link className="btn btn-primary" to="/">
+          <Link
+            className="btn btn-primary"
+            to="/"
+            viewTransition
+            onClick={() => {
+              if ('startViewTransition' in document) {
+                document.documentElement.classList.add('vt')
+                window.setTimeout(
+                  () => document.documentElement.classList.remove('vt'),
+                  500,
+                )
+              }
+              document.documentElement.dataset.dir = 'back'
+            }}
+          >
             返回首页
           </Link>
         </div>

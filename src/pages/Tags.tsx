@@ -5,7 +5,7 @@ import { Pencil, Plus, Tag as TagIcon, Trash2 } from 'lucide-react'
 import { createTag, db, deleteTag, updateTag } from '../lib/db'
 import { COLORS, THEME_COLORS } from '../lib/constants'
 import { useAppStore } from '../lib/store'
-import { LegacyEmptyState, SubPageHeader } from '../components/ui'
+import { LegacyEmptyState, ListSkeleton, SubPageHeader } from '../components/ui'
 import { Modal } from '../components/Modal'
 import type { Tag, ThemeColor } from '../types'
 
@@ -13,7 +13,7 @@ export function Tags() {
   const navigate = useNavigate()
   const showToast = useAppStore((state) => state.showToast)
 
-  const { tags, counts } = useLiveQuery(
+  const tagData = useLiveQuery(
     async () => {
       const list = await db.tags.toArray()
       const countMap = new Map<string, number>()
@@ -25,8 +25,12 @@ export function Tags() {
       return { tags: list, counts: countMap }
     },
     [],
-    { tags: [] as Tag[], counts: new Map<string, number>() },
+    undefined,
   )
+
+  const tags = tagData?.tags ?? []
+  const counts = tagData?.counts ?? new Map<string, number>()
+  const tagsLoading = tagData === undefined
 
   const [editing, setEditing] = useState<Tag | null>(null)
   const [open, setOpen] = useState(false)
@@ -83,7 +87,9 @@ export function Tags() {
         }
       />
 
-      {ordered.length === 0 ? (
+      {tagsLoading ? (
+        <ListSkeleton rows={4} />
+      ) : ordered.length === 0 ? (
         <LegacyEmptyState
           icon={<TagIcon size={24} color="var(--accent-text)" strokeWidth={1.6} />}
           title="暂无标签"

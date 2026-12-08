@@ -4,7 +4,7 @@ import { CircleCheckBig } from 'lucide-react'
 import { db, markMastered } from '../lib/db'
 import { TYPE_META } from '../lib/constants'
 import { truncate } from '../lib/utils'
-import { LegacyEmptyState, SubPageHeader } from '../components/ui'
+import { LegacyEmptyState, ListSkeleton, SubPageHeader } from '../components/ui'
 import type { Question, WrongQuestion } from '../types'
 
 interface WrongRow {
@@ -29,7 +29,7 @@ export function Wrong() {
         .sort((a, b) => b.wrong.wrongCount - a.wrong.wrongCount)
     },
     [],
-    [] as WrongRow[],
+    undefined,
   )
 
   const toggleMastered = async (row: WrongRow) => {
@@ -40,7 +40,9 @@ export function Wrong() {
     <div className="page" style={{ gap: 0 }}>
       <SubPageHeader title="错题本" onBack={() => navigate(-1)} bordered sector="SECTOR-WRG" />
 
-      {rows.length === 0 ? (
+      {rows === undefined ? (
+        <ListSkeleton rows={4} />
+      ) : rows.length === 0 ? (
         <LegacyEmptyState
           icon={<CircleCheckBig size={24} color="var(--success)" strokeWidth={1.6} />}
           title="没有错题"

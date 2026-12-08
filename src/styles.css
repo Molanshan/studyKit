@@ -49,6 +49,12 @@ body,
   --radius-sm: 4px;
   --shadow-sm: 0 1px 2px rgba(51, 54, 42, 0.05);
   --shadow-md: 0 2px 8px rgba(51, 54, 42, 0.06);
+  /* 平面系统：浅色底要看得见高度差，最高档 alpha ≥ 0.12 */
+  --lift-1: 0 1px 2px rgba(51, 54, 42, 0.08);
+  --lift-2: 0 1px 2px rgba(51, 54, 42, 0.08), 0 4px 12px rgba(51, 54, 42, 0.1);
+  --lift-3: 0 2px 4px rgba(51, 54, 42, 0.08), 0 8px 24px rgba(51, 54, 42, 0.14);
+  --lift-hud: 0 -6px 20px rgba(51, 54, 42, 0.08);
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.7);
   --nav-h: 60px;
   --desk-bg: #ece9dc;
   --font-serif: "Songti SC", "STSong", "SimSun", "宋体", "Noto Serif CJK SC",
@@ -145,6 +151,8 @@ ul {
 }
 
 .main {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -152,20 +160,57 @@ ul {
   min-height: 100vh;
   margin: 0 auto;
   padding: 24px 20px calc(var(--nav-h) + 24px);
+  background: transparent;
+}
+
+/* L0 底层：固定网格 + 大六边形色块，让上层半透明面板有东西可透 */
+.bg-layer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 480px);
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
   background: var(--bg);
+}
+
+.bg-layer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--accent) 1px, transparent 1px),
+    linear-gradient(90deg, var(--accent) 1px, transparent 1px);
+  background-size: 24px 24px;
+  opacity: 0.07;
+}
+
+.bg-layer::after {
+  content: "";
+  position: absolute;
+  top: 72px;
+  right: -90px;
+  width: 260px;
+  height: 300px;
+  background: var(--accent-soft);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  opacity: 0.9;
 }
 
 .page {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  animation: page-in 0.28s ease both;
+  gap: 18px;
+  animation: page-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateX(14px);
   }
   to {
     opacity: 1;
@@ -304,18 +349,17 @@ ul {
   display: flex;
   align-items: stretch;
   justify-content: space-around;
-  background: rgba(248, 247, 242, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(248, 247, 242, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-top: 1px solid var(--line);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 -1px 0 var(--line);
+  box-shadow: var(--edge), var(--lift-hud);
+  view-transition-name: nav;
 }
 
 .bottom-nav a {
   position: relative;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   padding: 6px 12px;
   display: flex;
@@ -328,7 +372,7 @@ ul {
   font-weight: 500;
   letter-spacing: 0.05em;
   color: var(--ink-2);
-  transition: color 0.18s ease;
+  transition: color 0.18s ease, transform 0.15s ease;
 }
 
 .bottom-nav a[data-active="true"] {
@@ -344,16 +388,29 @@ ul {
   color: var(--success);
 }
 
-/* 选中态是一段短直线，图标不再换底色 */
-.bottom-nav a[data-active="true"]::after {
+/* 选中态：独立滑动指示条，由 Layout 控制位移 */
+.bottom-nav a:active .nav-icon {
+  transform: scale(0.9);
+}
+
+.nav-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / 4);
+  height: 2px;
+  pointer-events: none;
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav-indicator::after {
   content: "";
   position: absolute;
-  top: -1px;
   left: 50%;
-  transform: translateX(-50%);
-  width: 20px;
+  top: 0;
+  width: 24px;
   height: 2px;
-  border-radius: 0;
+  transform: translateX(-50%);
   background: var(--accent);
 }
 
@@ -363,6 +420,7 @@ ul {
   display: grid;
   place-items: center;
   background: none;
+  transition: transform 0.15s ease;
 }
 
 /* ---------- sidebar ---------- */
@@ -455,10 +513,7 @@ ul {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 18px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    inset 0 -1px 0 rgba(51, 54, 42, 0.03),
-    0 1px 2px rgba(51, 54, 42, 0.05);
+  box-shadow: var(--edge), var(--lift-1);
 }
 
 .card.flush {
@@ -484,14 +539,11 @@ ul {
   border-radius: var(--radius);
   padding: 24px;
   color: var(--accent-text);
-  background: rgba(251, 251, 247, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(251, 251, 247, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--accent-line);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 2px 8px rgba(51, 54, 42, 0.06),
-    0 0 0 1px var(--accent-line);
+  box-shadow: var(--edge), var(--lift-3), 0 0 0 1px var(--accent-line);
 }
 
 /* 用工程网格替代装饰渐变 */
@@ -1207,10 +1259,11 @@ ul {
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  background: rgba(248, 247, 242, 0.88);
-  backdrop-filter: blur(14px);
+  background: rgba(248, 247, 242, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow: var(--edge), 0 6px 20px rgba(51, 54, 42, 0.06);
 }
 
 .practice-body {
@@ -1977,7 +2030,7 @@ ul {
 .zg-home {
   display: flex;
   flex-direction: column;
-  animation: page-in 0.28s ease both;
+  animation: page-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .home-head {
@@ -2020,24 +2073,22 @@ ul {
   color: var(--ink-3);
 }
 
-/* 主视觉块：继续学习 / 今日推荐 */
+/* 主视觉块：L3 最高平面，半透明透出底层网格 */
 .home-hero {
   position: relative;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   min-height: 168px;
-  padding: 20px;
-  margin-bottom: 24px;
+  padding: 20px 20px 36px;
+  margin-bottom: -16px;
   overflow: hidden;
   border: 1px solid var(--accent-line);
   border-radius: 8px;
-  background: rgba(251, 251, 247, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 2px 8px rgba(51, 54, 42, 0.06),
-    0 0 0 1px var(--accent-line);
+  background: rgba(251, 251, 247, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--edge), var(--lift-3), 0 0 0 1px var(--accent-line);
 }
 
 .home-hero::before {
@@ -2139,11 +2190,14 @@ ul {
   margin-top: auto;
 }
 
-/* 功能入口：1 大 + 2 小，打破三等宽 */
+/* 功能入口：1 大 + 2 小，L2 浮起，主块下沿压住次卡顶部 */
 .home-entries {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: 1.55fr 1fr;
   gap: 10px;
+  padding-top: 12px;
   margin-bottom: 12px;
 }
 
@@ -2157,7 +2211,7 @@ ul {
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--edge), var(--lift-2);
 }
 
 .home-entry-main {
@@ -2246,6 +2300,7 @@ ul {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transform: translateY(4px);
 }
 
 .home-entry-side-card {
@@ -2261,13 +2316,17 @@ ul {
   transform: scale(0.98);
 }
 
-/* 紧凑统计条：不独立分栏 */
+/* 紧凑统计条：L1 贴地平面，不独立分栏 */
 .home-stat-strip {
   display: flex;
   align-items: baseline;
   gap: 20px;
-  padding: 2px 2px 0;
+  padding: 12px 14px;
   margin-bottom: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  box-shadow: var(--edge), var(--lift-1);
 }
 
 .home-stat {
@@ -2358,8 +2417,8 @@ ul {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  background: var(--surface-2);
+  box-shadow: var(--edge), var(--lift-1);
 }
 
 .home-recent-icon {
@@ -2638,7 +2697,7 @@ ul {
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - var(--nav-h) - 48px);
-  animation: page-in 0.28s ease both;
+  animation: page-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .zg-questions-head {
@@ -3008,7 +3067,7 @@ ul {
 .zg-practice {
   display: flex;
   flex-direction: column;
-  animation: page-in 0.28s ease both;
+  animation: page-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .zg-practice-title {
@@ -3064,13 +3123,10 @@ ul {
   overflow: hidden;
   border: 1px solid var(--accent-line);
   border-radius: 8px;
-  background: rgba(251, 251, 247, 0.85);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 2px 8px rgba(51, 54, 42, 0.06),
-    0 0 0 1px var(--accent-line);
+  background: rgba(251, 251, 247, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: var(--edge), var(--lift-3), 0 0 0 1px var(--accent-line);
 }
 
 /* 工程网格与六边形：替代柔和装饰 */
@@ -3526,7 +3582,7 @@ ul {
 /* ---------- 旧版我的页 ---------- */
 
 .zg-profile {
-  animation: page-in 0.28s ease both;
+  animation: page-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .zg-profile-top {
@@ -3860,6 +3916,51 @@ ul {
   gap: 10px;
 }
 
+/* 列表加载骨架：固定高度占位，避免空态闪一下再变列表 */
+.zg-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.zg-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 104px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--edge), var(--lift-1);
+}
+
+.zg-skeleton-line {
+  height: 10px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.zg-skeleton-line:nth-child(2) {
+  height: 13px;
+}
+
+.zg-skeleton-line:nth-child(3) {
+  height: 8px;
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .zg-list-card {
   padding: 14px 16px;
   border-radius: 8px;
@@ -4175,11 +4276,11 @@ ul {
   justify-content: space-between;
   gap: 8px;
   padding: 12px 20px;
-  background: rgba(248, 247, 242, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(248, 247, 242, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow: var(--edge), 0 6px 20px rgba(51, 54, 42, 0.06);
 }
 
 .zg-exam-back {
@@ -4927,10 +5028,7 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-/* 电子屏质感：卡片内嵌高光 + 方向投影 */
-.home-entry-main,
-.home-entry-side-card,
-.home-recent-card,
+/* 内容卡片统一落在 L1 贴地平面，功能入口/主视觉单独定义 L2/L3 */
 .question-card,
 .result-hero,
 .zg-profile-card,
@@ -4939,10 +5037,81 @@ button:focus-visible {
 .zg-tag-item,
 .zg-list-card,
 .card-gold {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    inset 0 -1px 0 rgba(51, 54, 42, 0.03),
-    0 1px 2px rgba(51, 54, 42, 0.05);
+  box-shadow: var(--edge), var(--lift-1);
+}
+
+/* ---------- 页面切换：背景与底部导航静止，页面带方向滑入 ---------- */
+.bg-layer {
+  view-transition-name: backdrop;
+}
+
+::view-transition-group(backdrop),
+::view-transition-old(backdrop),
+::view-transition-new(backdrop),
+::view-transition-group(nav),
+::view-transition-old(nav),
+::view-transition-new(nav) {
+  animation: none;
+}
+
+/* 支持 View Transitions 时关掉页面自身的进入动画，避免双重淡入 */
+html.vt .page,
+html.vt .zg-home,
+html.vt .zg-questions,
+html.vt .zg-practice,
+html.vt .zg-profile {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.vt::view-transition-old(root) {
+    animation: vt-out 0.2s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  html.vt::view-transition-new(root) {
+    animation: vt-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  html.vt[data-dir="back"]::view-transition-old(root) {
+    animation: vt-out-back 0.2s cubic-bezier(0.4, 0, 1, 1) both;
+  }
+  html.vt[data-dir="back"]::view-transition-new(root) {
+    animation: vt-in-back 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+@keyframes vt-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes vt-out-back {
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

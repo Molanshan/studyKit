@@ -17,7 +17,7 @@ import { db, addQuestionsToSet, deleteQuestions, updateQuestion } from '../lib/d
 import { COLORS, QUESTION_TYPES, TYPE_META } from '../lib/constants'
 import { buildSearchIndex, filterQuestions, sortQuestions } from '../lib/questionQuery'
 import { truncate } from '../lib/utils'
-import { SetGlyph } from '../components/ui'
+import { ListSkeleton, SetGlyph } from '../components/ui'
 import { Modal } from '../components/Modal'
 import { TagManager } from '../components/TagManager'
 import type { Question, QuestionSet, Tag, ThemeColor } from '../types'
@@ -273,7 +273,9 @@ export function Library() {
       )}
 
       <div className="zg-question-body">
-        {filtered.length === 0 ? (
+        {questions === undefined ? (
+          <ListSkeleton rows={5} />
+        ) : filtered.length === 0 ? (
           <div className="zg-empty zg-questions-empty">
             <div className="zg-zero">0</div>
             <div className="zg-empty-title">暂无题目</div>

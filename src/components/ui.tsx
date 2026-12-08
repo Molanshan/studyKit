@@ -211,6 +211,23 @@ export function LegacyEmptyState({
   )
 }
 
+export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="zg-skeleton-list" aria-hidden="true">
+      {Array.from({ length: rows }).map((_, index) => (
+        <div className="zg-skeleton-card" key={index}>
+          <span className="zg-skeleton-line" style={{ width: '34%' }} />
+          <span
+            className="zg-skeleton-line"
+            style={{ width: `${74 - (index % 3) * 8}%` }}
+          />
+          <span className="zg-skeleton-line" style={{ width: '22%' }} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function Ring({ value }: { value: number }) {
   return (
     <div className="ring" style={{ '--value': Math.max(0, Math.min(100, value)) } as CSSProperties}>
