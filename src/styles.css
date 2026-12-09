@@ -175,6 +175,71 @@ ul {
   background: var(--bg);
 }
 
+/* 背景时钟：沿用原六边形色块的位置和大小 */
+.bg-clock {
+  position: absolute;
+  top: 72px;
+  right: -90px;
+  width: 260px;
+  height: 300px;
+}
+
+/* 六边形表盘：很淡的底色加一圈细线 */
+.bg-clock-face {
+  fill: var(--accent-soft);
+  fill-opacity: 0.4;
+  stroke: var(--accent);
+  stroke-opacity: 0.3;
+  stroke-width: 1.5;
+}
+
+.bg-clock-tick {
+  stroke: var(--accent);
+  stroke-opacity: 0.35;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.bg-clock-tick-major {
+  stroke-opacity: 0.55;
+  stroke-width: 2;
+}
+
+/* 时针最粗最短，分针略长，秒针最细最长 */
+.bg-clock-hand {
+  stroke-linecap: round;
+}
+
+.bg-clock-hand-hour {
+  stroke: var(--accent-text);
+  stroke-opacity: 0.6;
+  stroke-width: 5;
+}
+
+.bg-clock-hand-minute {
+  stroke: var(--accent-text);
+  stroke-opacity: 0.5;
+  stroke-width: 3.5;
+}
+
+.bg-clock-hand-second {
+  stroke: var(--accent);
+  stroke-opacity: 0.9;
+  stroke-width: 1.5;
+}
+
+.bg-clock-pin {
+  fill: var(--accent-text);
+  fill-opacity: 0.6;
+}
+
+/* 系统开启「减少动态效果」时不显示秒针 */
+@media (prefers-reduced-motion: reduce) {
+  .bg-clock-hand-second {
+    display: none;
+  }
+}
+
 .bg-layer::before {
   content: "";
   position: absolute;
@@ -184,18 +249,6 @@ ul {
     linear-gradient(90deg, var(--accent) 1px, transparent 1px);
   background-size: 24px 24px;
   opacity: 0.07;
-}
-
-.bg-layer::after {
-  content: "";
-  position: absolute;
-  top: 72px;
-  right: -90px;
-  width: 260px;
-  height: 300px;
-  background: var(--accent-soft);
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  opacity: 0.9;
 }
 
 .page {

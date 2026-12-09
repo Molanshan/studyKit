@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { BookOpen, ClipboardCheck, Home, UserRound } from 'lucide-react'
+import { BgClock } from './BgClock'
 
 const NAV = [
   { to: '/', label: '首页', icon: Home },
@@ -52,7 +53,9 @@ export function Layout() {
 
   return (
     <div className="shell">
-      <div className="bg-layer" aria-hidden />
+      <div className="bg-layer" aria-hidden>
+        <BgClock />
+      </div>
       <main className="main">
         <Outlet />
       </main>
