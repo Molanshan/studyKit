@@ -28,12 +28,6 @@ export function useGo() {
       const target = tabIndex(to)
       document.documentElement.dataset.dir =
         from >= 0 && target >= 0 && target < from ? 'back' : 'forward'
-      if (from >= 0 && target >= 0) {
-        document.documentElement.style.setProperty(
-          '--nav-slide-x',
-          `${(target - from) * 100}%`,
-        )
-      }
       navigate(to, { replace: options.replace, viewTransition: true })
     },
     [navigate, pathname],

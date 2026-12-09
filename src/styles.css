@@ -386,31 +386,26 @@ ul {
   color: var(--success);
 }
 
-/* 选中态：独立滑动指示条，由 Layout 控制位移 */
 .bottom-nav a:active .nav-icon {
   transform: scale(0.9);
 }
 
-.nav-indicator {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: calc(100% / 4);
-  height: 2px;
-  pointer-events: none;
-  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-  view-transition-name: nav-indicator;
-}
-
-.nav-indicator::after {
+/* 选中态：短线在目标槽位原地展开，旧槽位原位收起，不再横跨整条导航滑动 */
+.bottom-nav a::after {
   content: "";
   position: absolute;
   left: 50%;
   top: 0;
   width: 24px;
   height: 2px;
-  transform: translateX(-50%);
+  margin-left: -12px;
   background: var(--accent);
+  transform: scaleX(0);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bottom-nav a[data-active="true"]::after {
+  transform: scaleX(1);
 }
 
 .nav-icon {
@@ -5181,42 +5176,44 @@ button:focus-visible {
   box-shadow: var(--edge), var(--lift-2);
 }
 
-/* ---------- 页面切换：背景与底部导航静止，页面带方向滑入 ---------- */
+/* ---------- 页面切换：背景冻结，页面本体带方向渐入 ---------- */
 .bg-layer {
   view-transition-name: backdrop;
 }
 
 ::view-transition-group(backdrop),
 ::view-transition-old(backdrop),
-::view-transition-new(backdrop),
+::view-transition-new(backdrop) {
+  animation: none;
+}
+
+/* 正文单独成组：底色透明，过渡时只有内容在动，网格保持静止 */
+.main,
+.practice-shell {
+  view-transition-name: page;
+}
+
+/* 页面组本身不做尺寸形变，交给新旧快照各自渐入渐出 */
+::view-transition-group(page) {
+  animation: none;
+}
+
+/* 根组整体压在背景层之下，直接冻结，不再参与淡入 */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+/* 切换期间导航只显示新画面，短线与图标不会同时出现两份 */
 ::view-transition-group(nav),
-::view-transition-old(nav),
 ::view-transition-new(nav) {
   animation: none;
 }
 
-/* 底部导航整体冻结，只让指示条在槽位之间滑过去 */
-::view-transition-group(nav-indicator) {
-  animation: none;
-}
-
-::view-transition-old(nav-indicator) {
-  animation: nav-slide 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
-  z-index: 1;
-}
-
-::view-transition-new(nav-indicator) {
+::view-transition-old(nav) {
   animation: none;
   opacity: 0;
-}
-
-@keyframes nav-slide {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(var(--nav-slide-x, 0%));
-  }
 }
 
 /* 支持 View Transitions 时关掉页面自身的进入动画，避免双重淡入 */
@@ -5229,24 +5226,24 @@ html.vt .zg-profile {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html.vt::view-transition-old(root) {
-    animation: vt-out 0.2s cubic-bezier(0.4, 0, 1, 1) both;
+  html.vt::view-transition-old(page) {
+    animation: vt-out 0.16s cubic-bezier(0.4, 0, 0.2, 1) both;
   }
-  html.vt::view-transition-new(root) {
-    animation: vt-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  html.vt::view-transition-new(page) {
+    animation: vt-in 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) both;
   }
-  html.vt[data-dir="back"]::view-transition-old(root) {
-    animation: vt-out-back 0.2s cubic-bezier(0.4, 0, 1, 1) both;
+  html.vt[data-dir="back"]::view-transition-old(page) {
+    animation: vt-out-back 0.16s cubic-bezier(0.4, 0, 0.2, 1) both;
   }
-  html.vt[data-dir="back"]::view-transition-new(root) {
-    animation: vt-in-back 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  html.vt[data-dir="back"]::view-transition-new(page) {
+    animation: vt-in-back 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) both;
   }
 }
 
 @keyframes vt-in {
   from {
     opacity: 0;
-    transform: translateX(28px);
+    transform: translateX(16px);
   }
   to {
     opacity: 1;
@@ -5264,7 +5261,7 @@ html.vt .zg-profile {
 @keyframes vt-in-back {
   from {
     opacity: 0;
-    transform: translateX(-28px);
+    transform: translateX(-16px);
   }
   to {
     opacity: 1;

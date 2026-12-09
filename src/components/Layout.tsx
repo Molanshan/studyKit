@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { BookOpen, ClipboardCheck, Home, UserRound } from 'lucide-react'
 
@@ -32,7 +32,6 @@ export function Layout() {
   const { pathname } = useLocation()
   const navType = useNavigationType()
   const active = tabIndex(pathname)
-  const prevActive = useRef(active)
 
   // 首次打开应用时让区块依次进入；只执行一次，切换标签不重复
   useEffect(() => {
@@ -48,14 +47,7 @@ export function Layout() {
     if (navType === 'POP') {
       const root = document.documentElement
       root.dataset.dir = 'back'
-      if (prevActive.current >= 0 && active >= 0) {
-        root.style.setProperty(
-          '--nav-slide-x',
-          `${(active - prevActive.current) * 100}%`,
-        )
-      }
     }
-    prevActive.current = active
   }, [pathname, navType, active])
 
   return (
@@ -67,10 +59,6 @@ export function Layout() {
 
       {!hidesTabBar(pathname) && active >= 0 && (
         <nav className="bottom-nav">
-          <span
-            className="nav-indicator"
-            style={{ transform: `translateX(${active * 100}%)` }}
-          />
           {NAV.map((item) => {
             const Icon = item.icon
             return (
@@ -88,11 +76,6 @@ export function Layout() {
                   }
                   document.documentElement.dataset.dir =
                     target > active ? 'forward' : 'back'
-                  // 指示条在过渡快照里按槽位差滑动
-                  document.documentElement.style.setProperty(
-                    '--nav-slide-x',
-                    `${(target - active) * 100}%`,
-                  )
                 }}
               >
                 <span className="nav-icon">
