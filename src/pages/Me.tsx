@@ -162,6 +162,7 @@ export function Me() {
     <div className="zg-profile">
       <div className="zg-profile-top">
         <DecoLeaf style={{ top: -10, right: -15, width: 70, height: 70 }} />
+
         <div className="sector-id" style={{ display: 'block', marginBottom: 8 }}>
           SECTOR-ME
         </div>
@@ -171,68 +172,119 @@ export function Me() {
             {displayAvatar ? (
               <img src={displayAvatar} alt="头像" />
             ) : (
-              <UserRound size={28} color="var(--accent-solid)" />
+              <UserRound size={30} color="var(--accent-solid)" />
             )}
             <span className="zg-avatar-badge">
               <Camera size={10} color="var(--surface)" />
             </span>
           </span>
+
           <span className="zg-profile-main">
+            <span className="zg-me-profile-kicker">LOCAL PROFILE // 01</span>
             <span className="zg-profile-name">{displayName}</span>
-            <span className="zg-profile-meta">
-              {questionCount ?? 0} 道题目 · {examCount ?? 0} 次考试
-            </span>
+            <span className="zg-profile-meta">本地题库档案 · LEVEL 01</span>
           </span>
-          <ChevronRight size={16} color="var(--ink-3)" />
+
+          <span className="zg-me-edit">EDIT</span>
         </button>
 
-        <div className="zg-profile-list">
-          <Row
-            icon={<Tag size={18} color="var(--color-sky-deep)" />}
-            iconBg="var(--color-sky-bg)"
-            label="标签管理"
-            desc="管理题目标签"
-            onClick={() => go('/tags')}
-          />
-          <Row
-            icon={<Heart size={18} color="var(--color-lavender-deep)" />}
-            iconBg="var(--color-lavender-bg)"
-            label="我的收藏"
-            desc={`${favoriteCount ?? 0} 道题目`}
-            onClick={() => go('/favorites')}
-          />
-          <Row
-            icon={<AlertCircle size={18} color="var(--color-rose-deep)" />}
-            iconBg="var(--color-rose-bg)"
-            label="错题本"
-            desc={`${wrongCount ?? 0} 道错题`}
-            onClick={() => go('/wrong')}
-          />
-        </div>
+        <section className="zg-me-section">
+          <div className="zg-profile-section-title">
+            <span>数据总览</span>
+            <span className="card-id">00 / ARCHIVE</span>
+          </div>
 
-        <div className="zg-profile-section">
+          <div className="zg-me-metrics">
+            <div className="zg-me-metric">
+              <span className="zg-me-metric-value">{questionCount ?? 0}</span>
+              <span className="zg-me-metric-label">题目</span>
+            </div>
+            <div className="zg-me-metric">
+              <span className="zg-me-metric-value">{examCount ?? 0}</span>
+              <span className="zg-me-metric-label">考试</span>
+            </div>
+            <div className="zg-me-metric zg-me-metric-fav">
+              <span className="zg-me-metric-value">{favoriteCount ?? 0}</span>
+              <span className="zg-me-metric-label">收藏</span>
+            </div>
+            <div className="zg-me-metric zg-me-metric-wrong">
+              <span className="zg-me-metric-value">{wrongCount ?? 0}</span>
+              <span className="zg-me-metric-label">错题</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="zg-me-section">
+          <div className="zg-profile-section-title">
+            <span>内容入口</span>
+            <span className="card-id">01 / CONTENT</span>
+          </div>
+
+          <div className="zg-me-tiles">
+            <button className="zg-me-tile zg-me-tile-fav" onClick={() => go('/favorites')}>
+              <span className="zg-me-tile-head">
+                <Heart size={16} color="var(--color-lemon-deep)" />
+                <span>我的收藏</span>
+                <ChevronRight size={16} color="var(--ink-3)" />
+              </span>
+              <span className="zg-me-tile-value">{favoriteCount ?? 0}</span>
+              <span className="zg-me-tile-label">道收藏题目</span>
+            </button>
+
+            <button className="zg-me-tile zg-me-tile-wrong" onClick={() => go('/wrong')}>
+              <span className="zg-me-tile-head">
+                <AlertCircle size={16} color="var(--color-peach-deep)" />
+                <span>错题本</span>
+                <ChevronRight size={16} color="var(--ink-3)" />
+              </span>
+              <span className="zg-me-tile-value">{wrongCount ?? 0}</span>
+              <span className="zg-me-tile-label">道待复习错题</span>
+            </button>
+          </div>
+
+          <div className="zg-profile-list zg-me-sublist">
+            <Row
+              icon={<Tag size={18} color="var(--accent-solid)" />}
+              iconBg="var(--color-mint-bg)"
+              label="标签管理"
+              desc="管理题目标签"
+              onClick={() => go('/tags')}
+            />
+          </div>
+        </section>
+
+        <section className="zg-me-section">
           <div className="zg-profile-section-title">
             <span>数据管理</span>
-            <span className="card-id">LOCAL-04</span>
+            <span className="card-id">LOCAL-04 / DATA</span>
           </div>
-          <div className="zg-profile-list">
-            <Row
-              icon={<Download size={18} color="var(--accent-solid)" />}
-              iconBg="var(--color-mint-bg)"
-              label="导出备份"
-              desc="保存为 JSON 文件，换设备不丢题库"
-              onClick={doExport}
-            />
-            <Row
-              icon={<Upload size={18} color="var(--color-sky-deep)" />}
-              iconBg="var(--color-sky-bg)"
-              label="恢复备份"
-              desc="从 JSON 备份合并或覆盖当前数据"
+
+          <div className="zg-me-pair">
+            <button className="zg-me-action" onClick={doExport} disabled={busy}>
+              <Download size={17} color="var(--accent-solid)" />
+              <span>
+                <strong>导出备份</strong>
+                <small>保存题库为 JSON</small>
+              </span>
+            </button>
+
+            <button
+              className="zg-me-action"
               onClick={() => fileRef.current?.click()}
-            />
+              disabled={busy}
+            >
+              <Upload size={17} color="var(--color-lemon-deep)" />
+              <span>
+                <strong>恢复备份</strong>
+                <small>合并或覆盖数据</small>
+              </span>
+            </button>
+          </div>
+
+          <div className="zg-profile-list zg-me-sublist">
             <Row
-              icon={<Trash2 size={18} color="var(--color-sky-deep)" />}
-              iconBg="var(--color-sky-bg)"
+              icon={<Trash2 size={18} color="var(--color-peach-deep)" />}
+              iconBg="var(--color-peach-bg)"
               label="清除缓存"
               desc="清除浏览器缓存，不影响数据"
               onClick={clearCache}
@@ -246,7 +298,7 @@ export function Me() {
               onClick={() => setClearing(true)}
             />
           </div>
-        </div>
+        </section>
 
         <div className="zg-profile-footer">{APP_NAME} v{APP_VERSION}</div>
       </div>
