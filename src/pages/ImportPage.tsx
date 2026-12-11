@@ -514,7 +514,7 @@ export function ImportPage() {
               ].map((item) => {
                 const Icon = item.icon
                 return (
-                  <div className="card zg-file-card" key={item.label}>
+                  <div className="zg-file-card" key={item.label}>
                     <span className="zg-format-icon" style={{ background: item.bg, color: item.color }}>
                       <Icon size={16} />
                     </span>

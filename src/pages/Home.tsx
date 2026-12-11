@@ -123,6 +123,7 @@ export function Home() {
 
         <div className="home-entry-side">
           <button className="home-entry-side-card" onClick={() => go('/library')}>
+            <span className="home-entry-code home-entry-side-code">02</span>
             <span className="home-entry-icon home-entry-icon-sm">
               <BookOpen size={17} />
             </span>
@@ -131,15 +132,18 @@ export function Home() {
               <span className="home-entry-desc">浏览与管理</span>
             </span>
           </button>
-          <button className="home-entry-side-card" onClick={() => go('/import')}>
-            <span className="home-entry-icon home-entry-icon-sm">
-              <Upload size={17} />
-            </span>
-            <span>
-              <span className="home-entry-label">添加</span>
-              <span className="home-entry-desc">文档或粘贴</span>
-            </span>
-          </button>
+          {hasQuestions && (
+            <button className="home-entry-side-card" onClick={() => go('/import')}>
+              <span className="home-entry-code home-entry-side-code">03</span>
+              <span className="home-entry-icon home-entry-icon-sm">
+                <Upload size={17} />
+              </span>
+              <span>
+                <span className="home-entry-label">添加</span>
+                <span className="home-entry-desc">文档或粘贴</span>
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -170,13 +174,19 @@ export function Home() {
         </div>
 
         {documents.length === 0 ? (
-          <button className="home-recent-empty" onClick={() => go('/import')}>
-            <span>
-              <span className="home-recent-empty-title">还没有题库</span>
+          hasQuestions ? (
+            <button className="home-recent-empty" onClick={() => go('/import')}>
+              <span>
+                <span className="home-recent-empty-title">还没有题库</span>
+                <span className="home-recent-empty-desc">导入第一份复习资料开始</span>
+              </span>
+              <ArrowRight size={18} />
+            </button>
+          ) : (
+            <div className="home-recent-empty is-static">
               <span className="home-recent-empty-desc">导入第一份复习资料开始</span>
-            </span>
-            <ArrowRight size={18} />
-          </button>
+            </div>
+          )
         ) : (
           <div className="home-recent-list">
             {documents.map((doc) => (

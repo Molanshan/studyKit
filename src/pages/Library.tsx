@@ -242,7 +242,7 @@ export function Library() {
               {selected.size > 0 && <span>已选 {selected.size}</span>}
             </div>
           ) : (
-            <div />
+            <span className="zg-sort-label">SORT // 排序</span>
           )}
           <div className="zg-sort">
             <select
