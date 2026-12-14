@@ -8,3 +8,16 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// 生产构建注册离线 Service Worker；开发服务器与 Capacitor WebView 不注册。
+if (
+  import.meta.env.PROD &&
+  !('Capacitor' in window) &&
+  'serviceWorker' in navigator
+) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // 非安全上下文或浏览器不支持时静默降级为普通网页
+    })
+  })
+}

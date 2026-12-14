@@ -147,8 +147,11 @@ export function Me() {
   const clearCache = async () => {
     if (!window.confirm('确定清除浏览器缓存? 应用数据不会丢失。')) return
     if ('caches' in window) {
+      // 保留离线应用外壳缓存（tikit-*），否则装成桌面应用后会无法离线启动
       const keys = await caches.keys()
-      await Promise.all(keys.map((key) => caches.delete(key)))
+      await Promise.all(
+        keys.filter((key) => !key.startsWith('tikit-')).map((key) => caches.delete(key)),
+      )
     }
     window.alert('缓存已清除')
   }
