@@ -1,8 +1,10 @@
 {
   "name": "final-review-assistant",
+  "productName": "题Kit",
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -10,11 +12,17 @@
     "pc": "npm run build && vite preview --host 127.0.0.1 --port 5173 --strictPort",
     "test": "vitest run",
     "test:watch": "vitest",
+    "electron": "electron .",
+    "package:win": "npm run build && node scripts/package-win.mjs",
+    "package:android": "npm run build && node scripts/package-android.mjs",
+    "package:all": "npm run package:win && npm run package:android",
     "cap:add": "npm run build && npx cap add android",
     "cap:sync": "npm run build && npx cap sync android",
     "cap:open": "npx cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "dexie": "^4.2.0",
     "dexie-react-hooks": "^1.1.7",
     "lucide-react": "^0.468.0",
@@ -26,10 +34,13 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@electron/packager": "^20.3.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.0.3",
     "@types/react-dom": "^19.0.2",
     "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^45.8.1",
     "fake-indexeddb": "^6.2.8",
     "typescript": "~5.7.2",
     "vite": "^6.0.5",

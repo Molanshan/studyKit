@@ -114,14 +114,51 @@ export function truncate(text: string, length = 80): string {
   return clean.length > length ? `${clean.slice(0, length)}…` : clean
 }
 
-export function downloadFile(filename: string, content: string, type = 'application/json') {
+interface NativeDownloadBridge {
+  saveDownload?: (fileName: string, base64Data: string) => string | Promise<string>
+}
+
+function encodeBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let binary = ''
+  const chunk = 0x8000
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk))
+  }
+  return btoa(binary)
+}
+
+/**
+ * 触发文件下载。Android 原生壳里 blob 下载不生效，改走原生写入「下载」目录；
+ * 返回保存位置（原生壳）或 null（浏览器 / 桌面端直接下载）。
+ */
+export async function downloadFile(
+  filename: string,
+  content: string,
+  type = 'application/json',
+): Promise<string | null> {
+  const bridge = window as unknown as {
+    TiKitDesktop?: NativeDownloadBridge
+    TiKitNative?: NativeDownloadBridge
+  }
+  const native = bridge.TiKitDesktop?.saveDownload ? bridge.TiKitDesktop : bridge.TiKitNative
+  if (native?.saveDownload) {
+    const result = await native.saveDownload(filename, encodeBase64(content))
+    if (result.startsWith('ok:')) return result.slice(3)
+    throw new Error(result.startsWith('error:') ? result.slice(6) : '保存失败')
+  }
+
   const blob = new Blob([content], { type })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename
+  document.body.appendChild(anchor)
   anchor.click()
-  URL.revokeObjectURL(url)
+  anchor.remove()
+  // 立即 revoke 在部分 Chromium 版本会截断下载，延后释放
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return null
 }
 
 export function readFileAsDataURL(file: File): Promise<string> {

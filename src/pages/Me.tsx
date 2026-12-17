@@ -105,8 +105,8 @@ export function Me() {
       const name = `题Kit备份-${stamp.getFullYear()}${String(stamp.getMonth() + 1).padStart(2, '0')}${String(
         stamp.getDate(),
       ).padStart(2, '0')}.json`
-      downloadFile(name, JSON.stringify(data))
-      window.alert(`已导出 ${data.questions.length} 道题`)
+      const savedTo = await downloadFile(name, JSON.stringify(data))
+      window.alert(savedTo ? `已导出 ${data.questions.length} 道题\n已保存到 ${savedTo}` : `已导出 ${data.questions.length} 道题`)
     } catch {
       window.alert('导出失败')
     } finally {
