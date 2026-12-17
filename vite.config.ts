@@ -60,7 +60,8 @@ self.addEventListener('activate', (event) => {
 const isStaticAsset = (url) =>
   url.pathname.startsWith('/assets/') ||
   url.pathname.startsWith('/icons/') ||
-  url.pathname === '/favicon.svg' ||
+  url.pathname === '/favicon-32.png' ||
+  url.pathname === '/favicon-16.png' ||
   url.pathname === '/logo.webp' ||
   url.pathname === '/manifest.webmanifest'
 
