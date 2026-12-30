@@ -11,12 +11,9 @@ import {
 import { db, clearSession, finishExam, getQuestionsByIds, saveSession } from '../lib/db'
 import { useAppStore } from '../lib/store'
 import { answerLetters, gradeQuestion } from '../lib/scoring'
-import { TYPE_META } from '../lib/constants'
+import { QUESTION_VIEWS, questionViewOf, viewKeyOf } from '../lib/constants'
 import { useGo } from '../lib/go'
-import type { ExamRecord, Question, QuestionType } from '../types'
-
-/** 旧版答题卡按「选择 → 填空 → 判断 → 名词解释 → 简答」分组。 */
-const TYPE_ORDER: QuestionType[] = ['choice', 'fill', 'judge', 'term', 'short']
+import type { ExamRecord, Question } from '../types'
 
 function clock(seconds: number): string {
   const safe = Math.max(0, Math.round(seconds))
@@ -99,11 +96,12 @@ export function PracticeSession() {
 
   const groups = useMemo(
     () =>
-      TYPE_ORDER.map((type) => ({
-        type,
+      QUESTION_VIEWS.map((view) => ({
+        key: view.key,
+        label: view.label,
         items: questions
           .map((question, questionIndex) => ({ question, questionIndex }))
-          .filter(({ question }) => question.type === type),
+          .filter(({ question }) => viewKeyOf(question) === view.key),
       })).filter((group) => group.items.length > 0),
     [questions],
   )
@@ -261,8 +259,8 @@ export function PracticeSession() {
       <div className="zg-exam-scroll">
         <div className="card zg-exam-card">
           <div className="zg-exam-tags">
-            <span className="tag tag-sky">第 {index + 1} 题</span>
-            <span className="tag tag-mint type-chip">{TYPE_META[current.type].label}</span>
+            <span className="tag tag-lemon zg-question-index">第 {index + 1} 题</span>
+            <span className="tag tag-mint type-chip">{questionViewOf(current).label}</span>
           </div>
 
           <div className="zg-exam-content">{current.content}</div>
@@ -351,8 +349,8 @@ export function PracticeSession() {
 
             <div className="zg-exam-sheet-groups">
               {groups.map((group) => (
-                <div key={group.type}>
-                  <div className="zg-exam-sheet-label">{TYPE_META[group.type].label}</div>
+                <div key={group.key}>
+                  <div className="zg-exam-sheet-label">{group.label}</div>
                   <div className="zg-exam-sheet-grid">
                     {group.items.map(({ question, questionIndex }) => {
                       const active = questionIndex === index

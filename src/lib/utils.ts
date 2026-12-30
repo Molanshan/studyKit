@@ -1,6 +1,3 @@
-import { COLORS } from './constants'
-import type { ThemeColor } from '../types'
-
 /** 把数组切成固定大小的块，避免一次性把超大 id 列表交给 IndexedDB。 */
 export function chunkArray<T>(items: readonly T[], size: number): T[][] {
   if (!Number.isFinite(size) || size <= 0) {
@@ -21,54 +18,11 @@ export function createId(prefix = ''): string {
   return `${prefix}${value}`
 }
 
-export function cn(...classes: Array<string | false | null | undefined>): string {
-  return classes.filter(Boolean).join(' ')
-}
-
 export function formatTime(seconds: number): string {
   const safe = Math.max(0, Math.floor(seconds))
   const mins = Math.floor(safe / 60)
   const secs = safe % 60
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-}
-
-export function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.max(0, Math.round(seconds))} 秒`
-  const mins = Math.floor(seconds / 60)
-  if (mins < 60) return `${mins} 分钟`
-  const hours = Math.floor(mins / 60)
-  const rest = mins % 60
-  return rest ? `${hours} 小时 ${rest} 分` : `${hours} 小时`
-}
-
-export function formatDate(timestamp: number): string {
-  const date = new Date(timestamp)
-  return `${date.getMonth() + 1}月${date.getDate()}日`
-}
-
-export function formatDateTime(timestamp: number): string {
-  const date = new Date(timestamp)
-  return `${date.getMonth() + 1}月${date.getDate()}日 ${String(date.getHours()).padStart(2, '0')}:${String(
-    date.getMinutes(),
-  ).padStart(2, '0')}`
-}
-
-export function formatRelative(timestamp: number): string {
-  const diff = Date.now() - timestamp
-  if (diff < 60_000) return '刚刚'
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`
-  if (diff < 7 * 86_400_000) return `${Math.floor(diff / 86_400_000)} 天前`
-  return formatDate(timestamp)
-}
-
-export function greeting(): string {
-  const hour = new Date().getHours()
-  if (hour < 6) return '夜深了'
-  if (hour < 11) return '早上好'
-  if (hour < 14) return '中午好'
-  if (hour < 18) return '下午好'
-  return '晚上好'
 }
 
 export function shuffle<T>(items: T[]): T[] {
@@ -80,12 +34,13 @@ export function shuffle<T>(items: T[]): T[] {
   return copy
 }
 
-export function normalizeAnswer(value: string): string {
-  return value
+/** 题干去重用的规范化 key：忽略大小写、空白、标点与全角/半角差异。 */
+export function questionKeyOf(text: string): string {
+  return text
     .toLowerCase()
     .replace(/\s+/g, '')
-    .replace(/[，,。.、；;：:“”"'‘’（）()【】[\]]/g, '')
-    .replace(/^(答案|答)[:：]?/, '')
+    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/[，。！？、；：,.!?;:()\[\]【】（）“”"'’‘]/g, '')
     .trim()
 }
 
@@ -94,24 +49,36 @@ export function splitAnswerLetters(value: string): string[] {
   return Array.from(new Set(cleaned.split(''))).sort()
 }
 
-export function isObjective(type: string): boolean {
-  return type === 'choice' || type === 'fill' || type === 'judge'
-}
-
-export function scoreColor(score: number): ThemeColor {
-  if (score >= 85) return 'mint'
-  if (score >= 70) return 'sky'
-  if (score >= 55) return 'lemon'
-  return 'rose'
-}
-
-export function getColor(color: ThemeColor) {
-  return COLORS[color] ?? COLORS.sky
-}
-
 export function truncate(text: string, length = 80): string {
   const clean = text.replace(/\s+/g, ' ').trim()
   return clean.length > length ? `${clean.slice(0, length)}…` : clean
+}
+
+/** 一键复制：优先使用 Clipboard API，失败时回退到旧式选区复制。 */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    // 某些 WebView / 非安全上下文会拒绝 Clipboard API，继续走回退方案。
+  }
+  try {
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.setAttribute('readonly', '')
+    textarea.style.position = 'fixed'
+    textarea.style.top = '-1000px'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    const copied = document.execCommand('copy')
+    document.body.removeChild(textarea)
+    return copied
+  } catch {
+    return false
+  }
 }
 
 interface NativeDownloadBridge {
@@ -168,12 +135,4 @@ export function readFileAsDataURL(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error)
     reader.readAsDataURL(file)
   })
-}
-
-export function debounce<T extends (...args: never[]) => void>(fn: T, delay = 250) {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  return (...args: Parameters<T>) => {
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), delay)
-  }
 }

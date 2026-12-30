@@ -12,9 +12,8 @@ import type {
   Tag,
   WrongQuestion,
 } from '../types'
-import { chunkArray, createId } from './utils'
-import { COLORS, QUESTION_VIEWS } from './constants'
-import { viewKeyOf } from './questionQuery'
+import { chunkArray, createId, questionKeyOf } from './utils'
+import { COLORS } from './constants'
 
 export class AppDB extends Dexie {
   documents!: Table<DocumentRecord, string>
@@ -116,18 +115,29 @@ export async function importQuestions(
       }
     }
 
+    const existingKeys = await findExistingQuestionKeys(drafts.map((draft) => draft.content))
+    const seenKeys = new Set<string>()
+    const uniqueDrafts = drafts.filter((draft) => {
+      const key = questionKeyOf(draft.content)
+      if (key.length < 4) return true
+      if (seenKeys.has(key) || existingKeys.has(key)) return false
+      seenKeys.add(key)
+      return true
+    })
+
     // order 在整个题库内递增，避免多次导入后出现重复值，
     // 否则「上一题 / 下一题」按 order 索引查询时会跳过同序号的题目。
     const last = await db.questions.orderBy('order').last()
     const baseOrder = (last?.order ?? -1) + 1
 
-    const questions: Question[] = drafts.map((draft, index) => {
+    const questions: Question[] = uniqueDrafts.map((draft, index) => {
       const id = createId('q_')
       questionIds.push(id)
       return {
         id,
         type: draft.type,
-        multiple: draft.multiple,
+        multiple: draft.type === 'choice' ? draft.multiple || !!draft.indeterminate : false,
+        indeterminate: draft.type === 'choice' && !!draft.indeterminate,
         content: draft.content,
         options: draft.options,
         answer: draft.answer,
@@ -153,7 +163,7 @@ export async function importQuestions(
       sourceType: options.sourceType,
       source: options.source,
       questionCount: questions.length,
-      parseWarnings: drafts.reduce(
+      parseWarnings: uniqueDrafts.reduce(
         (sum, draft) => sum + draft.issues.filter((issue) => issue.severity !== 'info').length,
         0,
       ),
@@ -184,27 +194,6 @@ export async function createSet(
   return set
 }
 
-export async function updateSet(id: string, patch: Partial<QuestionSet>): Promise<void> {
-  await db.questionSets.update(id, patch)
-}
-
-export async function deleteSet(id: string): Promise<void> {
-  await db.transaction('rw', db.questionSets, db.questions, async () => {
-    await db.questionSets.delete(id)
-    const keys = await db.questions.where('setIds').equals(id).primaryKeys()
-    for (const chunk of chunkArray(keys, 400)) {
-      const questions = await db.questions.bulkGet(chunk)
-      const updates = questions
-        .filter((question): question is Question => !!question)
-        .map((question) => ({
-          ...question,
-          setIds: question.setIds.filter((setId) => setId !== id),
-        }))
-      if (updates.length) await db.questions.bulkPut(updates)
-    }
-  })
-}
-
 export async function addQuestionsToSet(questionIds: string[], setId: string): Promise<void> {
   for (const chunk of chunkArray(questionIds, 400)) {
     const questions = await db.questions.bulkGet(chunk)
@@ -212,20 +201,6 @@ export async function addQuestionsToSet(questionIds: string[], setId: string): P
       .filter((question): question is Question => !!question)
       .filter((question) => !question.setIds.includes(setId))
       .map((question) => ({ ...question, setIds: [...question.setIds, setId], updatedAt: Date.now() }))
-    if (updates.length) await db.questions.bulkPut(updates)
-  }
-}
-
-export async function removeQuestionsFromSet(questionIds: string[], setId: string): Promise<void> {
-  for (const chunk of chunkArray(questionIds, 400)) {
-    const questions = await db.questions.bulkGet(chunk)
-    const updates = questions
-      .filter((question): question is Question => !!question)
-      .map((question) => ({
-        ...question,
-        setIds: question.setIds.filter((id) => id !== setId),
-        updatedAt: Date.now(),
-      }))
     if (updates.length) await db.questions.bulkPut(updates)
   }
 }
@@ -242,9 +217,21 @@ export async function updateQuestion(id: string, patch: Partial<Question>): Prom
   await db.questions.update(id, next)
 }
 
+export async function findExistingQuestionKeys(contents: string[]): Promise<Set<string>> {
+  const wanted = new Set(contents.map(questionKeyOf).filter((key) => key.length >= 4))
+  if (wanted.size === 0) return new Set()
+  const found = new Set<string>()
+  for (const question of await db.questions.toArray()) {
+    const key = questionKeyOf(question.content)
+    if (key.length >= 4 && wanted.has(key)) found.add(key)
+  }
+  return found
+}
+
 export async function createQuestion(input: {
   type: QuestionType
   multiple: boolean
+  indeterminate?: boolean
   content: string
   options: QuestionOption[]
   answer: string
@@ -255,13 +242,17 @@ export async function createQuestion(input: {
   tags?: string[]
 }): Promise<Question> {
   return db.transaction('rw', db.questions, async () => {
+    if ((await findExistingQuestionKeys([input.content])).size > 0) {
+      throw new Error('题库中已存在相同题目，未重复保存')
+    }
     const now = Date.now()
     // order 已建索引，取最后一条即可，无需把整个题库读进内存。
     const last = await db.questions.orderBy('order').last()
     const question: Question = {
       id: createId('q_'),
       type: input.type,
-      multiple: input.multiple,
+      multiple: input.type === 'choice' ? input.multiple || !!input.indeterminate : false,
+      indeterminate: input.type === 'choice' && !!input.indeterminate,
       content: input.content,
       options: input.options,
       answer: input.answer,
@@ -352,10 +343,6 @@ export async function deleteTag(id: string): Promise<void> {
   })
 }
 
-export async function setQuestionTags(id: string, tags: string[]): Promise<void> {
-  await db.questions.update(id, { tags, updatedAt: Date.now() })
-}
-
 export async function saveSession(session: PracticeSession): Promise<void> {
   await db.sessions.put({ ...session, updatedAt: Date.now() })
 }
@@ -412,14 +399,6 @@ export async function finishExam(payload: FinishPayload): Promise<void> {
   })
 }
 
-export async function removeWrong(questionId: string): Promise<void> {
-  await db.wrongQuestions.where('questionId').equals(questionId).delete()
-}
-
-export async function clearWrong(): Promise<void> {
-  await db.wrongQuestions.clear()
-}
-
 export async function markMastered(questionId: string, mastered: boolean): Promise<void> {
   const existing = await db.wrongQuestions.where('questionId').equals(questionId).first()
   if (!existing) return
@@ -467,10 +446,12 @@ function normalizeImportedQuestion(question: Question, now: number): Question {
   const type: QuestionType =
     declaredType === 'choice' && options.length === 0 ? 'short' : declaredType
   const answer = question.answer ?? ''
+  const indeterminate = type === 'choice' && !!question.indeterminate
   return {
     ...question,
     type,
-    multiple: !!question.multiple,
+    multiple: type === 'choice' ? indeterminate || !!question.multiple : false,
+    indeterminate,
     content: question.content ?? '',
     options,
     answer,
@@ -557,15 +538,6 @@ export async function clearAllData(): Promise<void> {
     db.wrongQuestions.clear(),
     db.sessions.clear(),
   ])
-}
-
-export function typeViewKey(question: Pick<Question, 'type' | 'multiple'>): string {
-  return viewKeyOf(question)
-}
-
-export function typeViewMeta(question: Pick<Question, 'type' | 'multiple'>) {
-  const key = typeViewKey(question)
-  return QUESTION_VIEWS.find((view) => view.key === key) ?? QUESTION_VIEWS[0]
 }
 
 export function setColor(color: QuestionSet['color']) {

@@ -84,6 +84,51 @@ export interface PdfLinePiece {
   size?: number
 }
 
+export interface PdfRow {
+  y: number
+  items: PdfLinePiece[]
+}
+
+/**
+ * 把 PDF 文字项按基线 y 聚成行。
+ * 不能用 Math.round(y) 分桶：同一视觉行的字符 y 常有 0.1~0.5 的浮点抖动，
+ * 落在 x.5 边界两侧时会被拆成两行，题号与题干分离后题目就识别不到。
+ */
+export function groupPdfItemsIntoRows(
+  items: PdfTextItem[],
+  tolerance = 2.5,
+): PdfRow[] {
+  const rows: PdfRow[] = []
+  for (const raw of items) {
+    if (!raw.str || !raw.transform) continue
+    const y = raw.transform[5]
+    const x = raw.transform[4]
+    const piece: PdfLinePiece = {
+      x,
+      text: raw.str,
+      width: raw.width,
+      size: raw.transform[3],
+    }
+    let hit: PdfRow | undefined
+    let bestDelta = tolerance
+    for (const row of rows) {
+      const delta = Math.abs(row.y - y)
+      if (delta <= bestDelta) {
+        hit = row
+        bestDelta = delta
+      }
+    }
+    if (hit) {
+      hit.items.push(piece)
+      // 用均值更新基线，避免逐项累加造成行漂移
+      hit.y = (hit.y * (hit.items.length - 1) + y) / hit.items.length
+    } else {
+      rows.push({ y, items: [piece] })
+    }
+  }
+  return rows.sort((a, b) => b.y - a.y)
+}
+
 /**
  * PDF 的文字项常按字形拆开，直接加空格会把「马克思主义」拆成「马 克 思」。
  * 这里只在字距明显变大、或前后都是西文字符时才补空格。
@@ -126,21 +171,11 @@ async function extractPdf(file: File): Promise<ExtractResult> {
   for (let index = 1; index <= pdf.numPages; index += 1) {
     const page = await pdf.getPage(index)
     const content = await page.getTextContent()
-    const rows = new Map<number, PdfLinePiece[]>()
+    const rows = groupPdfItemsIntoRows(content.items as PdfTextItem[])
 
-    for (const raw of content.items as PdfTextItem[]) {
-      if (!raw.str || !raw.transform) continue
-      const y = Math.round(raw.transform[5])
-      const x = raw.transform[4]
-      const bucket = rows.get(y) ?? []
-      bucket.push({ x, text: raw.str, width: raw.width, size: raw.transform[3] })
-      rows.set(y, bucket)
-    }
-
-    const lines = Array.from(rows.entries())
-      .sort((a, b) => b[0] - a[0])
-      .map(([, items]) =>
-        joinPdfLineItems(items)
+    const lines = rows
+      .map((row) =>
+        joinPdfLineItems(row.items)
           .replace(/\s+/g, ' ')
           .trim(),
       )

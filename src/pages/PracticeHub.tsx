@@ -115,7 +115,6 @@ export function PracticeHub() {
   }, [source.kind, source.value])
 
   const activeTypes = TYPE_ORDER.filter((type) => (available.get(type) ?? 0) > 0)
-  const currentNode = activeTypes[Math.min(selectedType, activeTypes.length - 1)]
   const total = TYPE_ORDER.reduce((sum, type) => sum + (counts[type] ?? 0), 0)
   const sourceLabel =
     source.kind === 'all'

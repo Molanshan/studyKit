@@ -1,26 +1,37 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGo, useGoBack } from '../lib/go'
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
   CircleHelp,
   ClipboardPaste,
+  Copy,
   FileText,
   Link2,
   Pencil,
   Plus,
+  Sparkles,
   Upload,
 } from 'lucide-react'
 import { extractTextFromFile, isSupportedFile } from '../lib/parser/extract'
 import { parseText } from '../lib/parser/parse'
-import { createQuestion, importQuestions } from '../lib/db'
+import { createQuestion, findExistingQuestionKeys, importQuestions } from '../lib/db'
 import { useAppStore } from '../lib/store'
-import { TYPE_META } from '../lib/constants'
-import { truncate } from '../lib/utils'
+import {
+  QUESTION_VIEWS,
+  matchesTypeFilter,
+  questionViewOf,
+  viewKeyOf,
+  viewTagClass,
+  type ChoiceMode,
+} from '../lib/constants'
+import { copyText, questionKeyOf, truncate } from '../lib/utils'
 import { Sheet } from '../components/ui'
 import { Modal } from '../components/Modal'
 import { UploadIllustration } from '../components/Illustrations'
 import { QuestionEditor, toEditable, type EditableQuestion } from '../components/QuestionEditor'
+import { TypeFilterTabs } from '../components/TypeFilterTabs'
 import type { ImportDraft, ParseResult, QuestionType } from '../types'
 
 type Step = 'source' | 'review'
@@ -35,10 +46,20 @@ const MANUAL_TYPES: Array<{ value: QuestionType; label: string }> = [
   { value: 'short', label: '简答题' },
 ]
 
+const CHOICE_MODES: Array<{ value: ChoiceMode; label: string; hint: string }> = [
+  { value: 'single', label: '单选题', hint: '只能选择一个正确选项' },
+  { value: 'multiple', label: '多选题', hint: '可选择多个正确选项' },
+  { value: 'indeterminate', label: '不定项选择题', hint: '答案可选择一个或多个正确选项' },
+]
+
 const HELP_BLOCKS = [
   {
     title: '选择题格式',
-    text: '1. 以下哪个是正确的？\nA. 选项一\nB. 选项二\nC. 选项三\nD. 选项四\n答案：A\n解析：可写可不写',
+    text: '单选题：\n1. 以下哪个是正确的？\nA. 选项一\nB. 选项二\nC. 选项三\nD. 选项四\n答案：A\n解析：可写可不写\n\n多选题：\n2. 以下哪些属于正确选项？\nA. 选项一\nB. 选项二\nC. 选项三\nD. 选项四\n答案：AB\n\n放在「多项选择题」分区下，或答案写多个字母，会识别为多选题。',
+  },
+  {
+    title: '不定项选择题格式',
+    text: '1. 根据资料，下列项目中正确的有（ ）。\nA. 选项一\nB. 选项二\nC. 选项三\nD. 选项四\n答案：AC\n\n答案可以只有 1 个字母（如 A），也可以有多个（如 AC 或 ABD）。\n把题目放在「不定项选择题」分区标题下（如「三、不定项选择题」），整段都会识别为不定项选择题。',
   },
   {
     title: '填空题格式',
@@ -58,9 +79,44 @@ const HELP_BLOCKS = [
   },
   {
     title: '提示与说明',
-    text: '每题之间建议空一行；答案和解析各占一行；题号支持 1. / 1、/ 第1题 等写法。\n不确定的内容会标成待确认，不会静默丢弃。',
+    text: '每题之间建议空一行；答案和解析各占一行；题号支持 1. / 1、/ 第1题 等写法。\n题型判断先看分区标题（单项选择题 / 多项选择题 / 不定项选择题）；没有标题时再按题干与答案推断。\n不定项选择题用分区标题区分；答案 1 个或多个字母均可，不会按「多选但只有一个答案」提醒待确认。\n不确定的内容会标成待确认，不会静默丢弃。',
   },
 ]
+
+const AI_FORMAT_PROMPT = `你是一名题库格式整理助手。请把下面的题库内容整理成「题Kit」可以识别的纯文本格式。
+
+必须遵守：
+1. 只输出整理后的纯文本，不要解释、不要总结，不要使用 Markdown 表格或代码块。
+2. 保留原题的全部题目、选项、答案和解析，不要增删、合并或改写题目内容。
+3. 题目按题型分组，每个分区使用下面这种独立标题行：
+一、单项选择题
+二、多项选择题
+三、不定项选择题
+四、判断题
+五、填空题
+六、名词解释
+七、简答题
+只保留实际存在的题型，顺序可以按上面排列。
+4. 每道题以阿拉伯数字题号开头，如「1. 题干」，同一分区内连续编号。
+5. 选择题的每个选项单独一行，格式为「A. 选项内容」「B. 选项内容」……选项必须连续，不要插入解析。
+6. 答案单独一行，格式为「答案：A」「答案：AB」「答案：对」「答案：错」。
+   - 单项选择题只写 1 个字母。
+   - 多项选择题写多个字母，如「答案：ABD」。
+   - 不定项选择题写 1 个或多个字母都可以，如「答案：A」或「答案：ABD」。
+   - 判断题写「答案：对」或「答案：错」。
+   - 填空题的多个空按顺序用竖线分隔，如「答案：北京|中国」。
+   - 简答题、名词解释的答案写在「答案：」后面，可以多行，但保持在同一题内。
+7. 原文有解析时，在答案下面单独一行写「解析：……」。没有解析不要编造。
+8. 原文缺少答案时，保留「答案：」这一行并留空，不要自行编造答案。
+9. 题干中的填空位置用「____」表示；判断题题干不要保留「（√）」之类的答案标记，答案统一放在「答案：」行。
+10. 每题之间空一行。不要输出页眉、页脚、页码、广告和无关说明。
+11. 若输出为 Word 文档，保持每题为独立段落，选项逐行排列，不要使用表格、分栏或文本框承载题目。
+
+下面是需要整理的题库内容（也可以直接处理我上传的文档）：`
+
+function needsReview(draft: ImportDraft): boolean {
+  return draft.confidence < 0.75 || draft.issues.length > 0
+}
 
 function extensionOf(url: string): string | null {
   try {
@@ -147,6 +203,14 @@ export function ImportPage() {
   const goBack = useGoBack()
   const showToast = useAppStore((state) => state.showToast)
 
+  const copyAiPrompt = async () => {
+    const copied = await copyText(AI_FORMAT_PROMPT)
+    showToast(
+      copied ? 'AI 整理提示词已复制，去粘贴给 AI 吧' : '复制失败，请打开教程手动复制',
+      copied ? 'success' : 'error',
+    )
+  }
+
   const [step, setStep] = useState<Step>('source')
   const [tab, setTab] = useState<Tab>('upload')
   const [loading, setLoading] = useState(false)
@@ -161,6 +225,7 @@ export function ImportPage() {
   const [urlNotice, setUrlNotice] = useState<{ title: string; detail: string } | null>(null)
 
   const [manualType, setManualType] = useState<QuestionType>('choice')
+  const [manualChoiceMode, setManualChoiceMode] = useState<ChoiceMode>('single')
   const [manualContent, setManualContent] = useState('')
   const [manualOptions, setManualOptions] = useState(['', '', '', ''])
   const [manualAnswer, setManualAnswer] = useState('')
@@ -170,6 +235,9 @@ export function ImportPage() {
 
   const [result, setResult] = useState<ParseResult | null>(null)
   const [drafts, setDrafts] = useState<ImportDraft[]>([])
+  const [typeFilter, setTypeFilter] = useState('all')
+  const [showPending, setShowPending] = useState(false)
+  const [selectedPending, setSelectedPending] = useState<Set<string>>(new Set())
   const [fileName, setFileName] = useState<string | undefined>()
   const [sourceType, setSourceType] = useState<SourceType>('file')
   const [title, setTitle] = useState('')
@@ -177,21 +245,47 @@ export function ImportPage() {
   const [editDraft, setEditDraft] = useState<EditableQuestion | null>(null)
   const [importing, setImporting] = useState(false)
 
-  const openReview = (parsed: ParseResult, source: SourceType, name?: string) => {
+  const openReview = async (parsed: ParseResult, source: SourceType, name?: string) => {
     const fallbackTitle = name ? name.replace(/\.[^.]+$/, '') : '粘贴导入'
     const finalTitle = parsed.title || fallbackTitle
+    const existingKeys = await findExistingQuestionKeys(parsed.questions.map((q) => q.content))
+    const seen = new Set<string>()
+    let batchDupes = 0
+    let existingDupes = 0
+    const draftsNext: ImportDraft[] = parsed.questions.map((question, index) => {
+      const key = questionKeyOf(question.content)
+      const inBatch = key.length >= 4 && seen.has(key)
+      const inDb = key.length >= 4 && !inBatch && existingKeys.has(key)
+      if (key.length >= 4 && !inBatch) seen.add(key)
+      if (inBatch) batchDupes += 1
+      if (inDb) existingDupes += 1
+      const issues = [...question.issues]
+      if (inBatch) {
+        issues.push({ field: 'content', severity: 'warning', message: '与本次导入的其他题目重复，默认不导入' })
+      } else if (inDb) {
+        issues.push({ field: 'content', severity: 'warning', message: '题库中已存在相同题目，默认不导入' })
+      }
+      return {
+        ...question,
+        tempId: `draft_${Date.now()}_${index}`,
+        included: !(inBatch || inDb),
+        issues,
+        duplicateOf: inBatch ? -1 : inDb ? -2 : question.duplicateOf,
+        confidence: inBatch || inDb ? Math.max(0, Number((question.confidence - 0.1).toFixed(2))) : question.confidence,
+      }
+    })
     setResult(parsed)
     setTitle(finalTitle)
     setFileName(name)
     setSourceType(source)
-    setDrafts(
-      parsed.questions.map((question, index) => ({
-        ...question,
-        tempId: `draft_${Date.now()}_${index}`,
-        included: true,
-      })),
-    )
+    setDrafts(draftsNext)
+    setTypeFilter('all')
+    setShowPending(false)
+    setSelectedPending(new Set())
     setStep('review')
+    if (batchDupes + existingDupes > 0) {
+      showToast(`检测到 ${batchDupes + existingDupes} 道重复题，已默认取消勾选`)
+    }
   }
 
   const handleFile = async (file: File) => {
@@ -205,7 +299,7 @@ export function ImportPage() {
       const extracted = await extractTextFromFile(file)
       const parsed = parseText(extracted.text)
       if (extracted.warnings.length) showToast(extracted.warnings[0])
-      openReview(parsed, 'file', file.name)
+      await openReview(parsed, 'file', file.name)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '解析失败，请换一个文件试试')
     } finally {
@@ -213,13 +307,13 @@ export function ImportPage() {
     }
   }
 
-  const handlePaste = () => {
+  const handlePaste = async () => {
     if (!pasteText.trim()) {
       setError('先粘贴一些题目内容')
       return
     }
     setError('')
-    openReview(parseText(pasteText), 'paste')
+    await openReview(parseText(pasteText), 'paste')
     setPasteOpen(false)
     setPasteText('')
   }
@@ -232,7 +326,7 @@ export function ImportPage() {
     setError('')
     try {
       const fetched = await fetchDocument(value)
-      openReview(parseText(fetched.text), 'url', fetched.name)
+      await openReview(parseText(fetched.text), 'url', fetched.name)
       setUrl('')
     } catch (caught) {
       setUrlNotice({
@@ -253,9 +347,13 @@ export function ImportPage() {
     try {
       const blankCount =
         manualType === 'fill' ? Math.max(manualAnswer.split('|').filter(Boolean).length, 1) : 0
+      const manualChoiceAnswer = manualType === 'choice'
+        ? manualAnswer.toUpperCase().replace(/[^A-H]/g, '').split('').filter((v, i, a) => a.indexOf(v) === i).sort().join('')
+        : manualAnswer.trim()
       await createQuestion({
         type: manualType,
-        multiple: false,
+        multiple: manualType === 'choice' && manualChoiceMode !== 'single',
+        indeterminate: manualType === 'choice' && manualChoiceMode === 'indeterminate',
         content: manualContent.trim(),
         options:
           manualType === 'choice'
@@ -266,7 +364,7 @@ export function ImportPage() {
                 }))
                 .filter((option) => option.content)
             : [],
-        answer: manualAnswer.trim(),
+        answer: manualChoiceAnswer,
         explanation: manualExplanation.trim(),
         blankCount,
         difficulty: manualDifficulty,
@@ -277,6 +375,7 @@ export function ImportPage() {
       setManualAnswer('')
       setManualExplanation('')
       setManualDifficulty(3)
+      setManualChoiceMode('single')
       goBack()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '保存失败')
@@ -288,13 +387,113 @@ export function ImportPage() {
   const stats = useMemo(() => {
     let attention = 0
     for (const draft of drafts) {
-      if (draft.confidence < 0.75 || draft.issues.length > 0) attention += 1
+      if (needsReview(draft)) attention += 1
     }
     return { attention }
   }, [drafts])
 
+  const typeSummary = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const draft of drafts) {
+      const key = viewKeyOf(draft)
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    return QUESTION_VIEWS.map((view) => ({ ...view, count: counts.get(view.key) ?? 0 })).filter(
+      (view) => view.count > 0,
+    )
+  }, [drafts])
+
+  const viewCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const view of typeSummary) counts[view.key] = view.count
+    return counts
+  }, [typeSummary])
+
+  const pendingIds = useMemo(
+    () =>
+      drafts
+        .filter((draft) => needsReview(draft) && matchesTypeFilter(draft, typeFilter))
+        .map((draft) => draft.tempId),
+    [drafts, typeFilter],
+  )
+  const allPendingSelected =
+    pendingIds.length > 0 && pendingIds.every((id) => selectedPending.has(id))
+  const reviewItems = drafts
+    .map((draft, index) => ({ draft, index }))
+    .filter(
+      ({ draft }) =>
+        matchesTypeFilter(draft, typeFilter) && (!showPending || needsReview(draft)),
+    )
+
+  useEffect(() => {
+    if (typeFilter === 'all') return
+    const available =
+      typeFilter === 'choice'
+        ? typeSummary.some((view) => view.type === 'choice')
+        : typeSummary.some((view) => view.key === typeFilter)
+    if (!available) setTypeFilter('all')
+  }, [typeFilter, typeSummary])
+
+  useEffect(() => {
+    const pending = new Set(pendingIds)
+    setSelectedPending((current) => {
+      const next = new Set([...current].filter((id) => pending.has(id)))
+      return next.size === current.size ? current : next
+    })
+    if (showPending && stats.attention === 0) setShowPending(false)
+  }, [pendingIds, showPending, stats.attention])
+
+  const selectTypeFilter = (key: string) => {
+    setTypeFilter((current) => (current === key ? 'all' : key))
+    setSelectedPending(new Set())
+  }
+
   const patchDraft = (tempId: string, patch: Partial<ImportDraft>) => {
     setDrafts((items) => items.map((item) => (item.tempId === tempId ? { ...item, ...patch } : item)))
+  }
+
+  const togglePendingSelect = (tempId: string) => {
+    setSelectedPending((current) => {
+      const next = new Set(current)
+      if (next.has(tempId)) next.delete(tempId)
+      else next.add(tempId)
+      return next
+    })
+  }
+
+  const toggleSelectAllPending = () => {
+    setSelectedPending(allPendingSelected ? new Set() : new Set(pendingIds))
+  }
+
+  const approveDrafts = (ids: Iterable<string>) => {
+    const targetIds = new Set(ids)
+    const approved = drafts.filter((draft) => targetIds.has(draft.tempId) && needsReview(draft))
+    if (approved.length === 0) return
+    const approvedIds = new Set(approved.map((draft) => draft.tempId))
+    const duplicates = approved.filter((draft) => draft.duplicateOf !== undefined).length
+    setDrafts((items) =>
+      items.map((item) =>
+        approvedIds.has(item.tempId)
+          ? {
+              ...item,
+              confidence: 1,
+              issues: [],
+              included: item.duplicateOf === undefined ? true : item.included,
+            }
+          : item,
+      ),
+    )
+    setSelectedPending((current) => {
+      const next = new Set(current)
+      for (const id of approvedIds) next.delete(id)
+      return next
+    })
+    showToast(
+      `已同意 ${approved.length} 道题目${
+        duplicates > 0 ? `（${duplicates} 道重复题保持不导入）` : ''
+      }`,
+      'success',
+    )
   }
 
   const saveEdit = () => {
@@ -304,6 +503,7 @@ export function ImportPage() {
     patchDraft(editing.tempId, {
       type: editDraft.type,
       multiple: editDraft.multiple,
+      indeterminate: editDraft.indeterminate,
       content: editDraft.content.trim(),
       options: editDraft.options.filter((option) => option.content.trim()),
       answer: editDraft.answer.trim(),
@@ -322,6 +522,7 @@ export function ImportPage() {
       tempId: `unparsed_${Date.now()}_${index}`,
       type: 'short',
       multiple: false,
+      indeterminate: false,
       content: text,
       options: [],
       answer: '',
@@ -344,16 +545,18 @@ export function ImportPage() {
   }
 
   const doImport = async () => {
-    if (drafts.length === 0) return
+    const selected = drafts.filter((draft) => draft.included)
+    if (selected.length === 0) return
     setImporting(true)
     try {
-      await importQuestions(drafts, {
+      await importQuestions(selected, {
         title: title.trim() || '未命名题库',
         fileName,
         sourceType,
         source: fileName,
       })
-      showToast(`已导入 ${drafts.length} 道题`, 'success')
+      const skipped = drafts.length - selected.length
+      showToast(`已导入 ${selected.length} 道题${skipped > 0 ? `，跳过 ${skipped} 道重复题` : ''}`, 'success')
       go('/library', { replace: true })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '导入失败')
@@ -525,6 +728,25 @@ export function ImportPage() {
               })}
             </div>
 
+            <div className="zg-ai-helper zg-ai-helper-inline">
+              <div className="zg-ai-helper-head">
+                <span className="zg-ai-helper-icon">
+                  <Sparkles size={15} />
+                </span>
+                <div className="zg-ai-helper-title">题库格式对不上？</div>
+              </div>
+              <p className="zg-ai-helper-desc">
+                一键复制提示词，发给豆包、DeepSeek、腾讯元宝、通义千问等 AI，让它整理成题Kit格式后再导入。
+              </p>
+              <button
+                className="btn btn-sm btn-outline zg-ai-helper-btn"
+                onClick={() => void copyAiPrompt()}
+              >
+                <Copy size={14} />
+                复制提示词
+              </button>
+            </div>
+
             <button
               className="btn btn-ghost btn-sm"
               style={{ alignSelf: 'center' }}
@@ -546,6 +768,7 @@ export function ImportPage() {
                     onClick={() => {
                       setManualType(item.value)
                       setManualAnswer('')
+                      if (item.value !== 'choice') setManualChoiceMode('single')
                     }}
                   >
                     {item.label}
@@ -575,6 +798,28 @@ export function ImportPage() {
             {manualType === 'choice' && (
               <div>
                 <label className="zg-field-label">选项</label>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                  {CHOICE_MODES.map((mode) => (
+                    <button
+                      key={mode.value}
+                      type="button"
+                      className={`btn btn-sm ${manualChoiceMode === mode.value ? 'btn-primary' : 'btn-outline'}`}
+                      onClick={() => {
+                        setManualChoiceMode(mode.value)
+                        if (mode.value === 'single') {
+                          setManualAnswer((value) =>
+                            value.toUpperCase().replace(/[^A-H]/g, '').slice(0, 1),
+                          )
+                        }
+                      }}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                  <span style={{ fontSize: 12, color: 'var(--ink-3)', alignSelf: 'center' }}>
+                    {CHOICE_MODES.find((mode) => mode.value === manualChoiceMode)?.hint}
+                  </span>
+                </div>
                 {manualOptions.map((option, index) => (
                   <div key={index} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                     <span
@@ -629,7 +874,11 @@ export function ImportPage() {
                   className="input"
                   value={manualAnswer}
                   onChange={(event) => setManualAnswer(event.target.value)}
-                  placeholder="输入正确选项字母 (如 A)"
+                  placeholder={
+                    manualChoiceMode === 'single'
+                      ? '输入正确选项字母 (如 A)'
+                      : '输入正确选项字母 (如 A 或 ABC)'
+                  }
                 />
               ) : manualType === 'term' ? (
                 <textarea
@@ -687,8 +936,34 @@ export function ImportPage() {
         )}
 
         {helpOpen && (
-          <Modal title="题目格式要求与教程" onClose={() => setHelpOpen(false)}>
+          <Modal title="题目格式要求与教程" onClose={() => setHelpOpen(false)} wide>
             <div className="zg-help-list">
+              <div className="zg-ai-helper">
+                <div className="zg-ai-helper-head">
+                  <span className="zg-ai-helper-icon">
+                    <Sparkles size={15} />
+                  </span>
+                  <div className="zg-ai-helper-title">格式不兼容？让 AI 帮你改</div>
+                </div>
+                <p className="zg-ai-helper-desc">
+                  复制下面的提示词，连同题库文档一起发给豆包、DeepSeek、腾讯元宝、通义千问等 AI，让它按题Kit格式重排。让 AI 直接导出 Word 文档最省事，下载后上传即可；也可以把结果粘贴回来或存成 txt 上传。
+                </p>
+                <div className="zg-ai-helper-actions">
+                  <button
+                    className="btn btn-sm btn-gold zg-ai-helper-btn"
+                    onClick={() => void copyAiPrompt()}
+                  >
+                    <Copy size={14} />
+                    一键复制 AI 整理提示词
+                  </button>
+                </div>
+              </div>
+
+              <details className="zg-ai-prompt">
+                <summary>查看提示词内容</summary>
+                <pre className="zg-help-code">{AI_FORMAT_PROMPT}</pre>
+              </details>
+
               {HELP_BLOCKS.map((block) => (
                 <div key={block.title}>
                   <div className="zg-help-title">{block.title}</div>
@@ -802,6 +1077,9 @@ export function ImportPage() {
             onClick={() => {
               setDrafts([])
               setResult(null)
+              setTypeFilter('all')
+              setShowPending(false)
+              setSelectedPending(new Set())
               setStep('source')
             }}
           >
@@ -809,44 +1087,133 @@ export function ImportPage() {
           </button>
         </div>
 
+        {typeSummary.length > 0 && (
+          <TypeFilterTabs
+            value={typeFilter}
+            onChange={selectTypeFilter}
+            counts={viewCounts}
+            showCounts
+            showAll
+            allCount={drafts.length}
+            hideEmpty
+            wrapperClassName="zg-review-types"
+          />
+        )}
+
+        <div className="zg-review-filters">
+          {stats.attention > 0 && (
+            <button
+              className={`btn btn-sm ${showPending ? 'btn-primary' : 'btn-ghost'}`}
+              onClick={() => setShowPending((value) => !value)}
+            >
+              只看待确认 {stats.attention}
+            </button>
+          )}
+          {typeFilter !== 'all' && (
+            <button className="btn btn-sm btn-ghost" onClick={() => selectTypeFilter('all')}>
+              清除题型筛选
+            </button>
+          )}
+        </div>
+
+        {showPending && pendingIds.length > 0 && (
+          <div className="zg-review-toolbar">
+            <button className="btn btn-sm btn-ghost" onClick={toggleSelectAllPending}>
+              {allPendingSelected ? '取消全选' : '全选'}
+            </button>
+            <span className="zg-review-selected">已选 {selectedPending.size} 题</span>
+            <span style={{ flex: 1 }} />
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={selectedPending.size === 0}
+              onClick={() => approveDrafts(selectedPending)}
+            >
+              同意所选
+            </button>
+            <button className="btn btn-sm btn-gold" onClick={() => approveDrafts(pendingIds)}>
+              {typeFilter === 'all' ? '一键同意全部' : '同意该题型全部'}
+            </button>
+          </div>
+        )}
+
         <div className="zg-parsed-list">
-          {drafts.map((draft, index) => (
-            <div className="zg-parsed-row" key={draft.tempId}>
-              <span className="zg-parsed-index">{index + 1}</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="zg-parsed-content">{draft.content}</div>
-                <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                  <span className={`tag tag-${TYPE_META[draft.type].color} type-chip`}>
-                    {TYPE_META[draft.type].label}
-                  </span>
-                  {draft.explanation && <span className="tag tag-lavender">有解析</span>}
-                  {(draft.confidence < 0.75 || draft.issues.length > 0) && (
-                    <span className="tag tag-rose">待确认</span>
-                  )}
+          {reviewItems.map(({ draft, index }) => {
+            const view = questionViewOf(draft)
+            return (
+              <div className={`zg-parsed-row ${draft.included ? '' : 'is-excluded'}`} key={draft.tempId}>
+                {showPending && (
+                  <span
+                    role="checkbox"
+                    aria-checked={selectedPending.has(draft.tempId)}
+                    aria-label={`选择第 ${index + 1} 题`}
+                    tabIndex={0}
+                    className={`checkbox-wrapper zg-pending-check ${selectedPending.has(draft.tempId) ? 'checked' : ''}`}
+                    onClick={() => togglePendingSelect(draft.tempId)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        togglePendingSelect(draft.tempId)
+                      }
+                    }}
+                  />
+                )}
+                <label className="zg-parsed-check" title={draft.included ? '取消导入' : '重新加入导入'}>
+                  <input
+                    type="checkbox"
+                    checked={draft.included}
+                    onChange={(event) => patchDraft(draft.tempId, { included: event.target.checked })}
+                  />
+                  <span className="zg-parsed-index">{index + 1}</span>
+                </label>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="zg-parsed-content">{draft.content}</div>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                    <span className={`tag ${viewTagClass(draft)} type-chip`}>
+                      {view.label}
+                    </span>
+                    {draft.explanation && <span className="tag tag-lavender">有解析</span>}
+                    {draft.duplicateOf !== undefined && <span className="tag tag-rose">重复题</span>}
+                    {needsReview(draft) && <span className="tag tag-rose">待确认</span>}
+                  </div>
                 </div>
+                {needsReview(draft) && (
+                  <button
+                    className="btn btn-ghost zg-icon-only"
+                    onClick={() => approveDrafts([draft.tempId])}
+                    aria-label="同意此题"
+                    title="同意此题"
+                  >
+                    <Check size={14} />
+                  </button>
+                )}
+                <button
+                  className="btn btn-ghost zg-icon-only"
+                  onClick={() => {
+                    setEditing(draft)
+                    setEditDraft(toEditable(draft))
+                  }}
+                  aria-label="编辑"
+                >
+                  <Pencil size={14} />
+                </button>
               </div>
-              <button
-                className="btn btn-ghost zg-icon-only"
-                onClick={() => {
-                  setEditing(draft)
-                  setEditDraft(toEditable(draft))
-                }}
-                aria-label="编辑"
-              >
-                <Pencil size={14} />
-              </button>
+            )
+          })}
+          {reviewItems.length === 0 && (
+            <div className="zg-review-empty">
+              {showPending ? '当前筛选下没有待确认题目' : '没有符合条件的题目'}
             </div>
-          ))}
+          )}
         </div>
 
         <button
           className="btn btn-gold btn-lg"
           style={{ width: '100%', marginTop: 12 }}
           onClick={() => void doImport()}
-          disabled={drafts.length === 0 || importing}
+          disabled={drafts.every((draft) => !draft.included) || importing}
         >
           <Upload size={16} />{' '}
-          {importing ? '正在保存…' : `确认保存 ${drafts.length} 道题目`}
+          {importing ? '正在保存…' : `确认保存 ${drafts.filter((draft) => draft.included).length} 道题目`}
         </button>
       </div>
 

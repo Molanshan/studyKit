@@ -56,7 +56,7 @@ const appPaths = await packager({
   prune: false,
   win32metadata: {
     CompanyName: '题Kit',
-    FileDescription: '题Kit · 把复习题变成题库',
+    FileDescription: '题Kit · 让学习更简单',
     ProductName: '题Kit',
     OriginalFilename: '题Kit.exe',
     InternalName: '题Kit',

@@ -123,22 +123,22 @@ export function Home() {
 
         <div className="home-entry-side">
           <button className="home-entry-side-card" onClick={() => go('/library')}>
-            <span className="home-entry-code home-entry-side-code">02</span>
+            <span className="home-entry-code">02</span>
             <span className="home-entry-icon home-entry-icon-sm">
-              <BookOpen size={17} />
+              <BookOpen size={20} />
             </span>
-            <span>
+            <span className="home-entry-main-text">
               <span className="home-entry-label">题库</span>
               <span className="home-entry-desc">浏览与管理</span>
             </span>
           </button>
           {hasQuestions && (
             <button className="home-entry-side-card" onClick={() => go('/import')}>
-              <span className="home-entry-code home-entry-side-code">03</span>
+              <span className="home-entry-code">03</span>
               <span className="home-entry-icon home-entry-icon-sm">
-                <Upload size={17} />
+                <Upload size={20} />
               </span>
-              <span>
+              <span className="home-entry-main-text">
                 <span className="home-entry-label">添加</span>
                 <span className="home-entry-desc">文档或粘贴</span>
               </span>

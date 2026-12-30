@@ -6,13 +6,6 @@ export type ExamMode = 'practice' | 'mock'
 
 export type SelfGrade = 'correct' | 'wrong' | null
 
-export interface User {
-  id: string
-  nickname: string
-  avatar?: string
-  createdAt: number
-}
-
 export interface DocumentRecord {
   id: string
   title: string
@@ -38,8 +31,10 @@ export interface QuestionAnnotation {
 export interface Question {
   id: string
   type: QuestionType
-  /** 选择题是否为多选 */
+  /** 选择题是否可选择多个答案（多选题 / 不定项选择题） */
   multiple: boolean
+  /** 不定项选择题：答案可为一个或多个，practice 时允许多选 */
+  indeterminate?: boolean
   content: string
   options: QuestionOption[]
   answer: string
@@ -132,6 +127,7 @@ export interface PracticeSession {
 export interface ParsedQuestion {
   type: QuestionType
   multiple: boolean
+  indeterminate?: boolean
   content: string
   options: QuestionOption[]
   answer: string
@@ -174,26 +170,6 @@ export interface ParseResult {
 export interface ImportDraft extends ParsedQuestion {
   tempId: string
   included: boolean
-}
-
-export interface ExamDraft {
-  mode: ExamMode
-  title: string
-  sourceLabel: string
-  questionIds: string[]
-  durationSec: number
-  startedAt: number
-  currentIndex: number
-  answers: Record<string, string>
-}
-
-export interface UserStats {
-  totalQuestions: number
-  favoriteCount: number
-  wrongCount: number
-  masteredCount: number
-  examCount: number
-  averageScore: number
 }
 
 export interface Settings {

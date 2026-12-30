@@ -6,6 +6,7 @@ import type {
   QuestionOption,
   QuestionType,
 } from '../../types'
+import { questionKeyOf } from '../utils'
 import { cleanParagraph, normalizeText, tidyStem, type SourceLine } from './normalize'
 import {
   countBlanks,
@@ -21,6 +22,7 @@ type Zone = 'stem' | 'options' | 'answer' | 'explanation'
 interface Section {
   type: QuestionType
   multiple: boolean
+  indeterminate: boolean
   title: string
 }
 
@@ -29,6 +31,7 @@ interface Draft {
   type?: QuestionType
   explicit: boolean
   multiple: boolean
+  indeterminate: boolean
   content: string[]
   options: QuestionOption[]
   answer: string[]
@@ -36,19 +39,25 @@ interface Draft {
   zone: Zone
   startLine: number
   raw: string[]
+  extras: string[]
 }
 
-const HEADER_WORDS: Array<{ re: RegExp; type: QuestionType; multiple?: boolean }> = [
-  { re: /^不定项选择(题)?$/, type: 'choice', multiple: true },
-  { re: /^多项选择(题)?$/, type: 'choice', multiple: true },
+const HEADER_WORDS: Array<{
+  re: RegExp
+  type: QuestionType
+  multiple?: boolean
+  indeterminate?: boolean
+}> = [
+  { re: /^不定项选择题?$/, type: 'choice', multiple: true, indeterminate: true },
+  { re: /^多项选择题?$/, type: 'choice', multiple: true },
   { re: /^多选(题)?$/, type: 'choice', multiple: true },
-  { re: /^单项选择(题)?$/, type: 'choice', multiple: false },
+  { re: /^单项选择题?$/, type: 'choice', multiple: false },
   { re: /^单选(题)?$/, type: 'choice', multiple: false },
-  { re: /^选择(题)?$/, type: 'choice', multiple: false },
-  { re: /^填空(题)?$/, type: 'fill' },
-  { re: /^判断(题)?$/, type: 'judge' },
+  { re: /^选择题?$/, type: 'choice', multiple: false },
+  { re: /^填空题?$/, type: 'fill' },
+  { re: /^判断题?$/, type: 'judge' },
   { re: /^名词解释(题)?$/, type: 'term' },
-  { re: /^(简答|论述|计算|案例分析|综合|分析)(题)?$/, type: 'short' },
+  { re: /^(简答|论述|计算|案例分析|综合|分析|材料)(题)?$/, type: 'short' },
 ]
 
 const HEADER_PREFIX =
@@ -360,7 +369,12 @@ export function detectSection(text: string): Section | null {
   if (arabic && !extra && /[（(]\s*[）)]/.test(t)) return null
   if (extra.length > 30) return null
 
-  return { type: word.type, multiple: !!word.multiple, title: t }
+  return {
+    type: word.type,
+    multiple: !!word.multiple,
+    indeterminate: !!word.indeterminate,
+    title: t,
+  }
 }
 
 function matchQuestionStart(text: string): { number: number; rest: string } | null {
@@ -373,8 +387,9 @@ function matchQuestionStart(text: string): { number: number; rest: string } | nu
   const number = Number(match[1])
   const rest = (match[2] ?? '').trim()
   if (!rest) {
-    // 「第 1 题」可以单独占一行，题干从下一行开始
-    if (/^第\s*\d{1,3}\s*题/.test(text)) return { number, rest: '' }
+    // 纯题号行单独成行（PDF 分栏/换行常见），题干从下一行读取。
+    // 页码等噪声已在 normalize 阶段过滤，这里只放行合法题号。
+    if (number >= 1 && number <= 500) return { number, rest: '' }
     return null
   }
   if (number < 1 || number > 500) return null
@@ -439,6 +454,7 @@ function newDraft(number: number, line: SourceLine, section: Section | null): Dr
     type: section?.type,
     explicit: !!section,
     multiple: section?.multiple ?? false,
+    indeterminate: section?.indeterminate ?? false,
     content: [],
     options: [],
     answer: [],
@@ -446,6 +462,7 @@ function newDraft(number: number, line: SourceLine, section: Section | null): Dr
     zone: 'stem',
     startLine: line.line,
     raw: [line.text],
+    extras: [],
   }
 }
 
@@ -505,6 +522,18 @@ function splitStemOptions(draft: Draft, text: string): void {
   }
 }
 
+function splitEmbeddedCaseBlock(text: string): { before: string; after: string } | null {
+  // Some sources append case/material blocks after an explanation on the same line, e.g.
+  // "解析：...。【2025 不定项选择题】..." which would otherwise be swallowed.
+  const m = text.match(/[。！？.!?；;]\s*(?=(?:【[^】]{0,40}(?:不定项选择题|案例分析题|材料题|综合题)】))/)
+  if (!m || m.index === undefined) return null
+  const cut = m.index + m[0].length - (m[0].length - m[0].trimStart().length)
+  const before = text.slice(0, cut).trim()
+  const after = text.slice(cut).trim()
+  if (!before || !after) return null
+  return { before, after }
+}
+
 function applyLine(draft: Draft, line: SourceLine): void {
   const text = line.text
   draft.raw.push(text)
@@ -514,10 +543,25 @@ function applyLine(draft: Draft, line: SourceLine): void {
     draft.zone = 'answer'
     if (answerValue) {
       const { answer, explanation } = splitAnswerAndExplanation(answerValue)
-      if (answer) draft.answer.push(answer)
+      if (answer) {
+        const split = splitEmbeddedCaseBlock(answer)
+        if (split) {
+          draft.answer.push(split.before)
+          draft.zone = 'explanation'
+          draft.extras.push(split.after)
+        } else {
+          draft.answer.push(answer)
+        }
+      }
       if (explanation) {
         draft.zone = 'explanation'
-        draft.explanation.push(explanation)
+        const split = splitEmbeddedCaseBlock(explanation)
+        if (split) {
+          draft.explanation.push(split.before)
+          draft.extras.push(split.after)
+        } else {
+          draft.explanation.push(explanation)
+        }
       }
     }
     return
@@ -526,7 +570,15 @@ function applyLine(draft: Draft, line: SourceLine): void {
   const explainValue = matchPatterns(text, EXPLAIN_PATTERNS)
   if (explainValue !== null) {
     draft.zone = 'explanation'
-    if (explainValue) draft.explanation.push(explainValue)
+    if (explainValue) {
+      const split = splitEmbeddedCaseBlock(explainValue)
+      if (split) {
+        draft.explanation.push(split.before)
+        draft.extras.push(split.after)
+      } else {
+        draft.explanation.push(explainValue)
+      }
+    }
     return
   }
 
@@ -582,12 +634,12 @@ function normalizeOptions(options: QuestionOption[]): QuestionOption[] {
 
 /** 有些文档答案写选项内容而不是字母，这里反查回字母 */
 function matchAnswerToOptions(answer: string, options: QuestionOption[]): string[] {
-  const key = normalizeKey(answer)
+  const key = questionKeyOf(answer)
   if (!key) return []
-  const exact = options.filter((option) => normalizeKey(option.content) === key)
+  const exact = options.filter((option) => questionKeyOf(option.content) === key)
   if (exact.length === 1) return [exact[0].label]
   const contained = options.filter((option) => {
-    const contentKey = normalizeKey(option.content)
+    const contentKey = questionKeyOf(option.content)
     return contentKey.length >= 2 && key.includes(contentKey)
   })
   if (contained.length === 1) return [contained[0].label]
@@ -598,10 +650,6 @@ function extractJudgeFromContent(content: string): '对' | '错' | null {
   const match = content.match(/[（(]\s*([√×✓✗对错TF])\s*[）)]/)
   if (!match) return null
   return normalizeJudge(match[1])
-}
-
-function normalizeKey(text: string): string {
-  return text.toLowerCase().replace(/[\s，,。.、；;：:（）()【】[\]？?！!]/g, '')
 }
 
 function buildQuestion(draft: Draft): ParsedQuestion | null {
@@ -615,6 +663,7 @@ function buildQuestion(draft: Draft): ParsedQuestion | null {
 
   let type = draft.type
   let multiple = draft.multiple
+  let indeterminate = draft.indeterminate
   let inferredScore = 1
   let fillMarkers = 0
 
@@ -622,6 +671,7 @@ function buildQuestion(draft: Draft): ParsedQuestion | null {
     const inferred = inferQuestionType({ content, options, answer })
     type = inferred.type
     multiple = inferred.multiple
+    indeterminate = false
     inferredScore = inferred.score
   }
 
@@ -663,7 +713,7 @@ function buildQuestion(draft: Draft): ParsedQuestion | null {
             })
           }
         }
-      } else if (multiple && draft.explicit) {
+      } else if (multiple && draft.explicit && !indeterminate) {
         issues.push({ field: 'type', severity: 'info', message: '标记为多选，但答案只有 1 个字母' })
       }
     } else if (answer) {
@@ -743,7 +793,8 @@ function buildQuestion(draft: Draft): ParsedQuestion | null {
 
   return {
     type,
-    multiple: type === 'choice' ? multiple : false,
+    multiple: type === 'choice' ? multiple || indeterminate : false,
+    indeterminate: type === 'choice' && indeterminate,
     content,
     options,
     answer,
@@ -962,8 +1013,18 @@ export function parseText(raw: string, options: { title?: string } = {}): ParseR
       if (value !== undefined) draft.explanation = [value]
     }
     const question = buildQuestion(draft)
-    if (question) questions.push(question)
-    else if (draft.raw.join('').trim()) unparsed.push(draft.raw.join('\n').trim())
+    if (question) {
+      if (draft.extras.length) {
+        unparsed.push(...draft.extras)
+        question.issues.push({
+          field: 'content',
+          severity: 'warning',
+          message: '题目后附带了未单独识别的案例/材料，已在「未识别片段」中列出',
+        })
+        question.confidence = Math.max(0, Number((question.confidence - 0.1).toFixed(2)))
+      }
+      questions.push(question)
+    } else if (draft.raw.join('').trim()) unparsed.push(draft.raw.join('\n').trim())
   }
 
   const unusedAnswers = [...answerKey.answers.values()].reduce((sum, list) => sum + list.length, 0)
@@ -973,7 +1034,7 @@ export function parseText(raw: string, options: { title?: string } = {}): ParseR
 
   const seen = new Map<string, number>()
   questions.forEach((question, index) => {
-    const key = normalizeKey(question.content)
+    const key = questionKeyOf(question.content)
     if (key.length >= 4 && seen.has(key)) {
       question.duplicateOf = seen.get(key)
       question.issues.push({ field: 'content', severity: 'warning', message: '与前面的题目重复' })

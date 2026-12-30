@@ -30,36 +30,13 @@ import {
 import { useAppStore } from '../lib/store'
 import { useGo, useGoBack } from '../lib/go'
 import { answerLetters } from '../lib/scoring'
-import { DIFFICULTIES } from '../lib/constants'
+import { COLORS, DIFFICULTIES, questionViewOf, viewTagClass } from '../lib/constants'
 import { SubPageHeader } from '../components/ui'
 import { TagManager } from '../components/TagManager'
-import { COLORS } from '../lib/constants'
 import type { Question, QuestionAnnotation, Tag, ThemeColor } from '../types'
 
 function tagClass(color: ThemeColor): string {
   return color === 'lilac' ? 'lavender' : color
-}
-
-const TYPE_COLOR: Record<Question['type'], ThemeColor> = {
-  choice: 'sky',
-  fill: 'mint',
-  judge: 'peach',
-  short: 'lemon',
-  term: 'lilac',
-}
-
-function typeTagClass(question: Question): string {
-  const color: ThemeColor =
-    question.type === 'choice' && question.multiple ? 'lilac' : TYPE_COLOR[question.type]
-  return tagClass(color)
-}
-
-const TYPE_LABEL: Record<Question['type'], string> = {
-  choice: '选择题',
-  fill: '填空题',
-  judge: '判断题',
-  short: '简答题',
-  term: '名词解释',
 }
 
 function AutoTextarea({
@@ -376,10 +353,8 @@ export function QuestionDetail() {
       />
 
       <div style={{ display: 'flex', gap: 6 }}>
-        <span className={`tag tag-${typeTagClass(question)} type-chip`}>
-          {question.type === 'choice' && question.multiple
-            ? '多选题'
-            : TYPE_LABEL[question.type]}
+        <span className={`tag ${viewTagClass(question)} type-chip`}>
+          {questionViewOf(question).label}
         </span>
         {editing ? (
           <select

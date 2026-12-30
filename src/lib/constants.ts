@@ -79,8 +79,6 @@ export const TYPE_META: Record<QuestionType, TypeMeta> = {
 
 export const QUESTION_TYPES = Object.keys(TYPE_META) as QuestionType[]
 
-export const EXAM_DURATIONS = [10, 15, 30, 60]
-
 export const DIFFICULTIES = [
   { value: 1, label: '简单', color: 'mint' as ThemeColor },
   { value: 2, label: '较易', color: 'sky' as ThemeColor },
@@ -108,42 +106,27 @@ export const SET_ICONS = [
   'star',
 ] as const
 
-export const SET_ICON_LABELS: Record<string, string> = {
-  calculator: '计算',
-  languages: '语言',
-  monitor: '电脑',
-  atom: '科学',
-  'book-open': '阅读',
-  'flask-conical': '实验',
-  'globe-2': '地理',
-  landmark: '人文',
-  palette: '艺术',
-  music: '音乐',
-  leaf: '自然',
-  star: '重点',
-}
-
-export const PLATFORM_HINTS = [
-  { name: '飞书', host: 'feishu.cn', color: '#3370FF' },
-  { name: '语雀', host: 'yuque.com', color: '#00B96B' },
-  { name: 'Notion', host: 'notion.site', color: '#222222' },
-  { name: '腾讯文档', host: 'docs.qq.com', color: '#2B7CF6' },
-  { name: '金山文档', host: 'kdocs.cn', color: '#E85B36' },
-]
 
 export const APP_NAME = '题Kit'
-export const APP_TAGLINE = '把复习题，变成你的题库'
-export const APP_DESC = '导入 docx / txt / pdf 复习题，自动识别题型，离线反复刷题、自动记错题。'
 export const APP_VERSION = '1.0.0'
-export const APP_LOGO = './logo.webp'
 export const STORAGE_KEY = 'tikit-settings'
 
+export type QuestionViewKey =
+  | 'single'
+  | 'multiple'
+  | 'indeterminate'
+  | 'fill'
+  | 'judge'
+  | 'short'
+  | 'term'
+
 export interface QuestionView {
-  key: string
+  key: QuestionViewKey
   label: string
   shortLabel: string
   type: QuestionType
   multiple?: boolean
+  indeterminate?: boolean
   color: ThemeColor
 }
 
@@ -151,11 +134,58 @@ export interface QuestionView {
 export const QUESTION_VIEWS: QuestionView[] = [
   { key: 'single', label: '单选题', shortLabel: '单选', type: 'choice', multiple: false, color: 'sky' },
   { key: 'multiple', label: '多选题', shortLabel: '多选', type: 'choice', multiple: true, color: 'lilac' },
-  { key: 'judge', label: '判断题', shortLabel: '判断', type: 'judge', color: 'peach' },
+  {
+    key: 'indeterminate',
+    label: '不定项选择题',
+    shortLabel: '不定项',
+    type: 'choice',
+    multiple: true,
+    indeterminate: true,
+    color: 'lemon',
+  },
   { key: 'fill', label: '填空题', shortLabel: '填空', type: 'fill', color: 'mint' },
+  { key: 'judge', label: '判断题', shortLabel: '判断', type: 'judge', color: 'peach' },
   { key: 'short', label: '简答题', shortLabel: '简答', type: 'short', color: 'lemon' },
   { key: 'term', label: '名词解释', shortLabel: '名词', type: 'term', color: 'rose' },
 ]
+
+export type ChoiceMode = 'single' | 'multiple' | 'indeterminate'
+
+/** 归入「选择题」分组的三个视图，顺序即悬浮面板中的展示顺序。 */
+export const CHOICE_VIEW_KEYS: ChoiceMode[] = ['single', 'multiple', 'indeterminate']
+
+export interface QuestionViewInput {
+  type: QuestionType
+  multiple?: boolean
+  indeterminate?: boolean
+}
+
+export function viewKeyOf(question: QuestionViewInput): QuestionViewKey {
+  if (question.type !== 'choice') return question.type
+  if (question.indeterminate) return 'indeterminate'
+  return question.multiple ? 'multiple' : 'single'
+}
+
+export function questionViewOf(question: QuestionViewInput): QuestionView {
+  const key = viewKeyOf(question)
+  return QUESTION_VIEWS.find((view) => view.key === key) ?? QUESTION_VIEWS[0]
+}
+
+/**
+ * 题型筛选匹配：'all' 全通过，'choice' 匹配全部选择题（单选 / 多选 / 不定项），
+ * 其余按视图 key 精确匹配。
+ */
+export function matchesTypeFilter(question: QuestionViewInput, filter: string): boolean {
+  if (!filter || filter === 'all') return true
+  if (filter === 'choice') return question.type === 'choice'
+  return viewKeyOf(question) === filter
+}
+
+/** 题型标签对应的 CSS 颜色类，lilac 在样式表中名为 lavender。 */
+export function viewTagClass(question: QuestionViewInput): string {
+  const { color } = questionViewOf(question)
+  return `tag-${color === 'lilac' ? 'lavender' : color}`
+}
 
 export const DEFAULT_SETTINGS = {
   autoNext: true,

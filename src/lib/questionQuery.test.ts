@@ -8,8 +8,8 @@ import {
   countUnset,
   filterQuestions,
   sortQuestions,
-  viewKeyOf,
 } from './questionQuery'
+import { matchesTypeFilter, viewKeyOf } from './constants'
 import type { Question, Tag } from '../types'
 
 function question(patch: Partial<Question> & { id: string }): Question {
@@ -97,6 +97,35 @@ describe('viewKeyOf', () => {
     expect(viewKeyOf(question({ id: 'x', type: 'judge' }))).toBe('judge')
     expect(viewKeyOf(question({ id: 'x', type: 'fill' }))).toBe('fill')
   })
+
+  it('不定项选择题即使允许多选也单独归类', () => {
+    expect(
+      viewKeyOf(question({ id: 'x', type: 'choice', multiple: true, indeterminate: true })),
+    ).toBe('indeterminate')
+  })
+})
+
+describe('matchesTypeFilter', () => {
+  const single = question({ id: 's', type: 'choice', multiple: false })
+  const multiple = question({ id: 'm', type: 'choice', multiple: true })
+  const indeterminate = question({ id: 'i', type: 'choice', multiple: true, indeterminate: true })
+  const judge = question({ id: 'j', type: 'judge' })
+
+  it('选择题分组同时匹配单选、多选和不定项', () => {
+    expect(matchesTypeFilter(single, 'choice')).toBe(true)
+    expect(matchesTypeFilter(multiple, 'choice')).toBe(true)
+    expect(matchesTypeFilter(indeterminate, 'choice')).toBe(true)
+    expect(matchesTypeFilter(judge, 'choice')).toBe(false)
+  })
+
+  it('子题型精确匹配，all 全部通过', () => {
+    expect(matchesTypeFilter(single, 'single')).toBe(true)
+    expect(matchesTypeFilter(single, 'multiple')).toBe(false)
+    expect(matchesTypeFilter(indeterminate, 'multiple')).toBe(false)
+    expect(matchesTypeFilter(indeterminate, 'indeterminate')).toBe(true)
+    expect(matchesTypeFilter(judge, 'all')).toBe(true)
+    expect(matchesTypeFilter(judge, '')).toBe(true)
+  })
 })
 
 describe('sortQuestions', () => {
@@ -137,6 +166,7 @@ describe('filterQuestions', () => {
 
   it('按标签、题型、收藏和错题集合过滤', () => {
     expect(filterQuestions(questions, { tag: 'tag_hot' }).map((q) => q.id)).toEqual(['q1', 'q2'])
+    expect(filterQuestions(questions, { type: 'choice' }).map((q) => q.id)).toEqual(['q1', 'q3'])
     expect(filterQuestions(questions, { type: 'multiple' }).map((q) => q.id)).toEqual(['q3'])
     expect(filterQuestions(questions, { favoriteOnly: true }).map((q) => q.id)).toEqual(['q1'])
     expect(
@@ -156,6 +186,18 @@ describe('filterQuestions', () => {
         searchIndex,
       ).map((q) => q.id),
     ).toEqual(['q1'])
+  })
+
+  it('选择题筛选同时包含单选、多选和不定项', () => {
+    const list = [
+      question({ id: 's', multiple: false }),
+      question({ id: 'm', multiple: true }),
+      question({ id: 'i', multiple: true, indeterminate: true }),
+      question({ id: 'j', type: 'judge' }),
+    ]
+    expect(filterQuestions(list, { type: 'choice' }).map((q) => q.id)).toEqual(['s', 'm', 'i'])
+    expect(filterQuestions(list, { type: 'indeterminate' }).map((q) => q.id)).toEqual(['i'])
+    expect(filterQuestions(list, { type: 'single' }).map((q) => q.id)).toEqual(['s'])
   })
 
   it('保持传入数组的顺序', () => {

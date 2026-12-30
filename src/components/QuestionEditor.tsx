@@ -1,10 +1,11 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { DIFFICULTIES, QUESTION_VIEWS } from '../lib/constants'
+import { DIFFICULTIES, QUESTION_VIEWS, viewKeyOf } from '../lib/constants'
 import type { QuestionOption, QuestionType } from '../types'
 
 export interface EditableQuestion {
   type: QuestionType
   multiple: boolean
+  indeterminate: boolean
   content: string
   options: QuestionOption[]
   answer: string
@@ -16,6 +17,7 @@ export interface EditableQuestion {
 export function toEditable(source: {
   type: QuestionType
   multiple: boolean
+  indeterminate?: boolean
   content: string
   options: QuestionOption[]
   answer: string
@@ -26,6 +28,7 @@ export function toEditable(source: {
   return {
     type: source.type,
     multiple: source.multiple,
+    indeterminate: !!source.indeterminate,
     content: source.content,
     options: source.options.map((option) => ({ ...option })),
     answer: source.answer,
@@ -49,14 +52,18 @@ export function QuestionEditor({
   value: EditableQuestion
   onChange: (next: EditableQuestion) => void
 }) {
-  const currentKey = value.type === 'choice' ? (value.multiple ? 'multiple' : 'single') : value.type
+  const currentKey = viewKeyOf(value)
 
   const patch = (next: Partial<EditableQuestion>) => onChange({ ...value, ...next })
 
   const changeType = (key: string) => {
     const view = QUESTION_VIEWS.find((item) => item.key === key)
     if (!view) return
-    const next: Partial<EditableQuestion> = { type: view.type, multiple: !!view.multiple }
+    const next: Partial<EditableQuestion> = {
+      type: view.type,
+      multiple: !!view.multiple,
+      indeterminate: key === 'indeterminate',
+    }
     if (view.type === 'judge' && !['对', '错'].includes(value.answer)) next.answer = ''
     if (view.type !== 'choice') next.options = []
     if (view.type === 'choice' && value.options.length === 0) {

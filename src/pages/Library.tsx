@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Pencil,
   Plus,
   Search,
   Tag as TagIcon,
@@ -14,11 +13,12 @@ import {
   X,
 } from 'lucide-react'
 import { db, addQuestionsToSet, deleteQuestions, updateQuestion } from '../lib/db'
-import { COLORS, QUESTION_TYPES, TYPE_META } from '../lib/constants'
+import { COLORS, questionViewOf, viewKeyOf, viewTagClass } from '../lib/constants'
 import { buildSearchIndex, filterQuestions, sortQuestions } from '../lib/questionQuery'
 import { truncate } from '../lib/utils'
 import { useGo } from '../lib/go'
 import { ListSkeleton, SetGlyph } from '../components/ui'
+import { TypeFilterTabs } from '../components/TypeFilterTabs'
 import { Modal } from '../components/Modal'
 import { TagManager } from '../components/TagManager'
 import type { Question, QuestionSet, Tag, ThemeColor } from '../types'
@@ -47,7 +47,6 @@ export function Library() {
   const [typeFilter, setTypeFilter] = useState('all')
   const [setFilter, setSetFilter] = useState(params.get('set') ?? 'all')
   const [sort, setSort] = useState<'new' | 'difficulty'>('new')
-  const [filtersOpen, setFiltersOpen] = useState(false)
   const [editMode, setEditMode] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(1)
@@ -80,6 +79,20 @@ export function Library() {
     )
     return sortQuestions(list, sort)
   }, [questions, debouncedQuery, typeFilter, setFilter, sort, searchIndex])
+
+  const typeCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    const base = filterQuestions(
+      questions ?? [],
+      { query: debouncedQuery, type: 'all', set: setFilter },
+      searchIndex,
+    )
+    for (const question of base) {
+      const key = viewKeyOf(question)
+      counts[key] = (counts[key] ?? 0) + 1
+    }
+    return counts
+  }, [questions, debouncedQuery, setFilter, searchIndex])
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
@@ -191,7 +204,6 @@ export function Library() {
             onClick={() => {
               setSetFilter('all')
               setTypeFilter('all')
-              setFiltersOpen(true)
             }}
           >
             全部
@@ -203,7 +215,6 @@ export function Library() {
               onClick={() => {
                 setSetFilter((value) => (value === set.id ? 'all' : set.id))
                 setTypeFilter('all')
-                setFiltersOpen(true)
               }}
             >
               <SetGlyph icon={set.icon} size={12} />
@@ -215,22 +226,13 @@ export function Library() {
           </button>
         </div>
 
-        <div className={`zg-type-row ${filtersOpen ? 'open' : ''}`}>
-          <button
-            className={`btn btn-sm ${typeFilter === 'all' ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setTypeFilter('all')}
-          >
-            全部题型
-          </button>
-          {QUESTION_TYPES.map((type) => (
-            <button
-              key={type}
-              className={`btn btn-sm ${typeFilter === type ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setTypeFilter((value) => (value === type ? 'all' : type))}
-            >
-              {TYPE_META[type].label}
-            </button>
-          ))}
+        <div className="zg-type-row-wrap">
+          <TypeFilterTabs
+            value={typeFilter}
+            onChange={setTypeFilter}
+            counts={typeCounts}
+            rowClassName="zg-type-row"
+          />
         </div>
 
         <div className="zg-list-tools">
@@ -289,13 +291,11 @@ export function Library() {
           <>
             <div className="zg-question-list">
               {visible.map((question) => {
-                const type = TYPE_META[question.type]
+                const typeView = questionViewOf(question)
                 const diff = difficultyTag(question)
                 const questionTags = question.tags
                   .map((id) => tagMap.get(id))
                   .filter((tag): tag is Tag => !!tag)
-                const typeColor =
-                  question.type === 'choice' && question.multiple ? 'lilac' : type.color
                 return (
                   <div
                     key={question.id}
@@ -333,8 +333,8 @@ export function Library() {
                       style={{ paddingRight: questionTags.length > 0 && !editMode ? 32 : 0 }}
                     >
                       <div className="zg-question-tags">
-                        <span className={`tag tag-${typeColor} type-chip`}>
-                          {question.type === 'choice' && question.multiple ? '多选题' : type.label}
+                        <span className={`tag ${viewTagClass(question)} type-chip`}>
+                          {typeView.label}
                         </span>
                         <span className={`tag tag-${diff.color}`}>{diff.label}</span>
                         {question.favorite && <span className="tag tag-lavender">收藏</span>}

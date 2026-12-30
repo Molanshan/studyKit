@@ -23,6 +23,7 @@ import { downloadFile, readFileAsDataURL } from '../lib/utils'
 import { useAppStore } from '../lib/store'
 import { DecoLeaf } from '../components/Illustrations'
 import { Modal } from '../components/Modal'
+import { Sheet } from '../components/ui'
 import type { BackupData } from '../types'
 
 const AVATAR_LIMIT = 500 * 1024
@@ -70,6 +71,7 @@ export function Me() {
   const [avatar, setAvatar] = useState('')
   const [clearing, setClearing] = useState(false)
   const [pendingBackup, setPendingBackup] = useState<BackupData | null>(null)
+  const [backupOpen, setBackupOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const avatarRef = useRef<HTMLInputElement>(null)
@@ -107,8 +109,10 @@ export function Me() {
       ).padStart(2, '0')}.json`
       const savedTo = await downloadFile(name, JSON.stringify(data))
       window.alert(savedTo ? `已导出 ${data.questions.length} 道题\n已保存到 ${savedTo}` : `已导出 ${data.questions.length} 道题`)
+      return true
     } catch {
       window.alert('导出失败')
+      return false
     } finally {
       setBusy(false)
     }
@@ -181,6 +185,8 @@ export function Me() {
               <Camera size={10} color="var(--surface)" />
             </span>
           </span>
+
+          <span className="zg-me-level" aria-hidden="true">01</span>
 
           <span className="zg-profile-main">
             <span className="zg-me-profile-kicker">LOCAL PROFILE // 01</span>
@@ -262,29 +268,14 @@ export function Me() {
             <span className="card-id">LOCAL-04 / DATA</span>
           </div>
 
-          <div className="zg-me-pair">
-            <button className="zg-me-action" onClick={doExport} disabled={busy}>
-              <Download size={17} color="var(--accent-solid)" />
-              <span>
-                <strong>导出备份</strong>
-                <small>保存题库为 JSON</small>
-              </span>
-            </button>
-
-            <button
-              className="zg-me-action"
-              onClick={() => fileRef.current?.click()}
-              disabled={busy}
-            >
-              <Upload size={17} color="var(--color-lemon-deep)" />
-              <span>
-                <strong>恢复备份</strong>
-                <small>合并或覆盖数据</small>
-              </span>
-            </button>
-          </div>
-
           <div className="zg-profile-list zg-me-sublist">
+            <Row
+              icon={<Download size={18} color="var(--accent-solid)" />}
+              iconBg="var(--color-mint-bg)"
+              label="备份与恢复"
+              desc="导出或恢复 JSON 备份"
+              onClick={() => setBackupOpen(true)}
+            />
             <Row
               icon={<Trash2 size={18} color="var(--color-peach-deep)" />}
               iconBg="var(--color-peach-bg)"
@@ -417,6 +408,40 @@ export function Me() {
           </p>
         </Modal>
       )}
+
+      <Sheet open={backupOpen} title="备份与恢复" onClose={() => setBackupOpen(false)}>
+        <p className="zg-modal-text">
+          备份会保存为 JSON 文件，包含题目、题组、标签与考试记录。换设备或重装前可先导出；恢复时可选择合并或覆盖当前数据。
+        </p>
+        <div className="zg-me-pair zg-backup-actions">
+          <button
+            className="zg-me-action"
+            onClick={() => void doExport().then((ok) => ok && setBackupOpen(false))}
+            disabled={busy}
+          >
+            <Download size={17} color="var(--accent-solid)" />
+            <span>
+              <strong>导出备份</strong>
+              <small>保存为 JSON 文件</small>
+            </span>
+          </button>
+
+          <button
+            className="zg-me-action"
+            onClick={() => {
+              setBackupOpen(false)
+              fileRef.current?.click()
+            }}
+            disabled={busy}
+          >
+            <Upload size={17} color="var(--color-lemon-deep)" />
+            <span>
+              <strong>恢复备份</strong>
+              <small>合并或覆盖数据</small>
+            </span>
+          </button>
+        </div>
+      </Sheet>
     </div>
   )
 }

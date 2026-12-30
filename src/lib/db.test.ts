@@ -165,6 +165,24 @@ describe('createQuestion', () => {
     expect(created.difficulty).toBe(3)
     expect(created.status).toBe('ok')
   })
+
+  it('不定项选择题允许单选答案，同时保留多选作答能力', async () => {
+    const created = await createQuestion({
+      type: 'choice',
+      multiple: false,
+      indeterminate: true,
+      content: '下列说法正确的有',
+      options: [
+        { label: 'A', content: '甲' },
+        { label: 'B', content: '乙' },
+      ],
+      answer: 'A',
+      explanation: '',
+      blankCount: 0,
+    })
+    expect(created.multiple).toBe(true)
+    expect(created.indeterminate).toBe(true)
+  })
 })
 
 describe('importBackup', () => {
@@ -191,6 +209,20 @@ describe('importBackup', () => {
     expect(restored.setIds).toEqual([])
     expect(restored.status).toBe('draft')
     expect(restored.updatedAt).toBe(2)
+  })
+
+  it('恢复备份时保留不定项选择题状态，并补齐 multiple', async () => {
+    const legacy = row({
+      id: 'indeterminate',
+      type: 'choice',
+      multiple: false,
+      indeterminate: true,
+      answer: 'B',
+    })
+    await importBackup(backup([legacy]), 'replace')
+    const restored = await db.questions.get('indeterminate')
+    expect(restored?.indeterminate).toBe(true)
+    expect(restored?.multiple).toBe(true)
   })
 
   it('替换模式清空旧题库', async () => {

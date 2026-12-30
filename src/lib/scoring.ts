@@ -99,9 +99,3 @@ export function gradeQuestion(
     detail: correct ? '已标记为掌握' : '已标记为未掌握',
   }
 }
-
-export function scoreLabel(score: number): string {
-  if (score >= 1) return '完全正确'
-  if (score > 0) return '部分正确'
-  return '回答错误'
-}

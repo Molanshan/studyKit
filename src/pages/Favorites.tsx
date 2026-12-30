@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useGo, useGoBack } from '../lib/go'
 import { Heart } from 'lucide-react'
 import { db, toggleFavorite } from '../lib/db'
-import { TYPE_META } from '../lib/constants'
+import { questionViewOf, viewTagClass } from '../lib/constants'
 import { truncate } from '../lib/utils'
 import { LegacyEmptyState, ListSkeleton, SubPageHeader } from '../components/ui'
 
@@ -46,8 +46,8 @@ export function Favorites() {
           {questions.map((question) => (
             <div className="card zg-list-card" key={question.id}>
               <div className="tag-row">
-                <span className={`tag tag-${TYPE_META[question.type].color} type-chip`}>
-                  {TYPE_META[question.type].label}
+                <span className={`tag ${viewTagClass(question)} type-chip`}>
+                  {questionViewOf(question).label}
                 </span>
               </div>
               <div className="question-text">{truncate(question.content, 80)}</div>

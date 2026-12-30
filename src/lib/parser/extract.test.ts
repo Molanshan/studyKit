@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { joinPdfLineItems } from './extract'
+import { groupPdfItemsIntoRows, joinPdfLineItems } from './extract'
 
 describe('joinPdfLineItems', () => {
   it('中文按字形拆开时不插空格', () => {
@@ -51,5 +51,41 @@ describe('joinPdfLineItems', () => {
 
   it('空行返回空字符串', () => {
     expect(joinPdfLineItems([])).toBe('')
+  })
+})
+
+describe('groupPdfItemsIntoRows', () => {
+  it('跨越整数边界的同一行不会被拆开', () => {
+    const rows = groupPdfItemsIntoRows([
+      { str: '1.', transform: [12, 0, 0, 12, 10, 100.49] },
+      { str: '甲公司向乙公司销售产品', transform: [12, 0, 0, 12, 30, 100.51] },
+    ])
+    expect(rows).toHaveLength(1)
+    expect(joinPdfLineItems(rows[0].items)).toBe('1.甲公司向乙公司销售产品')
+  })
+
+  it('真正相邻的两行仍分组，且按 y 从大到小排列', () => {
+    const rows = groupPdfItemsIntoRows([
+      { str: '1.', transform: [12, 0, 0, 12, 10, 100] },
+      { str: '答案：A', transform: [12, 0, 0, 12, 10, 88] },
+      { str: '题干续行', transform: [12, 0, 0, 12, 10, 94] },
+    ])
+    expect(rows).toHaveLength(3)
+    expect(rows.map((row) => joinPdfLineItems(row.items))).toEqual([
+      '1.',
+      '题干续行',
+      '答案：A',
+    ])
+  })
+
+  it('题号与题干分列时按 x 拼成一行', () => {
+    const rows = groupPdfItemsIntoRows([
+      { str: '1.', transform: [12, 0, 0, 12, 20, 100] },
+      { str: '以下正确的是', transform: [12, 0, 0, 12, 40, 100] },
+      { str: '答案：A', transform: [12, 0, 0, 12, 20, 80] },
+    ])
+    expect(rows).toHaveLength(2)
+    expect(joinPdfLineItems(rows[0].items)).toBe('1.以下正确的是')
+    expect(joinPdfLineItems(rows[1].items)).toBe('答案：A')
   })
 })

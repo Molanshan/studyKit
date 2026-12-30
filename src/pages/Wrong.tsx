@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useGo, useGoBack } from '../lib/go'
 import { CircleCheckBig } from 'lucide-react'
 import { db, markMastered } from '../lib/db'
-import { TYPE_META } from '../lib/constants'
+import { questionViewOf, viewTagClass } from '../lib/constants'
 import { truncate } from '../lib/utils'
 import { LegacyEmptyState, ListSkeleton, SubPageHeader } from '../components/ui'
 import type { Question, WrongQuestion } from '../types'
@@ -65,8 +65,8 @@ export function Wrong() {
                 style={{ opacity: mastered ? 0.5 : 1 }}
               >
                 <div className="tag-row">
-                  <span className={`tag tag-${TYPE_META[question.type].color} type-chip`}>
-                    {TYPE_META[question.type].label}
+                  <span className={`tag ${viewTagClass(question)} type-chip`}>
+                    {questionViewOf(question).label}
                   </span>
                   <span className="tag tag-rose">错 {wrong.wrongCount} 次</span>
                   {mastered && <span className="tag tag-mint">已掌握</span>}

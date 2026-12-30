@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Home, Lightbulb, RotateCcw } from 'lucide-react'
 import { db, getQuestionsByIds } from '../lib/db'
-import { TYPE_META } from '../lib/constants'
+import { QUESTION_VIEWS, questionViewOf, viewKeyOf } from '../lib/constants'
 import { answerLetters } from '../lib/scoring'
 import { normalizeJudge } from '../lib/parser/classify'
 import { formatTime } from '../lib/utils'
@@ -60,11 +60,12 @@ export function Result() {
 
   const groups = useMemo(
     () =>
-      TYPE_ORDER.map((type) => ({
-        type,
+      QUESTION_VIEWS.map((view) => ({
+        key: view.key,
+        label: view.label,
         items: ordered
           .map((question, questionIndex) => ({ question, questionIndex }))
-          .filter(({ question }) => question.type === type),
+          .filter(({ question }) => viewKeyOf(question) === view.key),
       })).filter((group) => group.items.length > 0),
     [ordered],
   )
@@ -150,8 +151,8 @@ export function Result() {
 
           <div className="zg-result-groups">
             {groups.map((group) => (
-              <div key={group.type}>
-                <div className="zg-result-group-label">{TYPE_META[group.type].label}</div>
+              <div key={group.key}>
+                <div className="zg-result-group-label">{group.label}</div>
                 <div className="zg-result-grid">
                   {group.items.map(({ question, questionIndex }) => {
                     const subjective = isSubjective(question)
@@ -251,7 +252,7 @@ function ResultDetail({
     <div className="card zg-result-detail" style={{ borderLeftColor: border }}>
       <div className="zg-result-detail-tags">
         <span className="tag tag-sky">第 {index + 1} 题</span>
-        <span className="tag tag-mint type-chip">{TYPE_META[question.type].label}</span>
+        <span className="tag tag-mint type-chip">{questionViewOf(question).label}</span>
         <span className="tag" style={{ background: status.background, color: status.color }}>
           {status.label}
         </span>

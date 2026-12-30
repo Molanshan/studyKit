@@ -88,7 +88,11 @@ export function QuestionView({
   return (
     <div className="stack">
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <TypeBadge type={question.type} multiple={question.multiple} />
+        <TypeBadge
+          type={question.type}
+          multiple={question.multiple}
+          indeterminate={question.indeterminate}
+        />
         <span className="badge" style={{ background: difficultyColor.bg, color: difficultyColor.text }}>
           {difficulty.label}
         </span>

@@ -124,6 +124,16 @@ describe('边界情况', () => {
     expect(result.questions[0].options).toHaveLength(2)
   })
 
+  it('纯题号单独成行时题干从下一行读取（PDF 分栏场景）', () => {
+    const result = parseText(
+      '1.\n甲公司向乙公司销售产品，正确的是（ ）\nA. 甲\nB. 乙\n答案：A\n2.\n以下属于资产的是（ ）\nA. 现金\nB. 负债\n答案：A',
+    )
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions[0].content).toContain('甲公司向乙公司销售产品')
+    expect(result.questions[0].answer).toBe('A')
+    expect(result.questions[1].content).toContain('以下属于资产的是')
+  })
+
   it('重复题目会被标记', () => {
     const result = parseText('1. 同一道题\n答案：A\n2. 同一道题\n答案：A')
     expect(result.questions[1].duplicateOf).toBe(0)
@@ -490,5 +500,57 @@ B. 错
 答案：错`)
     expect(result.questions).toHaveLength(2)
     expect(result.questions.map((question) => question.answer)).toEqual(['对', '错'])
+  })
+})
+
+describe('分区与复杂文档', () => {
+  it('中文「单项/多项/不定项选择题」标题都能控制题型', () => {
+    const result = parseText(`一、单项选择题
+1. 第一题（ ）
+A. 甲
+B. 乙
+答案：A
+
+二、多项选择题
+1. 第二题（ ）
+A. 甲
+B. 乙
+答案：A
+
+三、不定项选择题
+1. 第三题（ ）
+A. 甲
+B. 乙
+答案：A`)
+    expect(result.questions.map((q) => q.multiple)).toEqual([false, true, true])
+    expect(result.questions.map((q) => !!q.indeterminate)).toEqual([false, false, true])
+    expect(result.questions[2].issues.some((issue) => issue.message.includes('只有 1 个字母'))).toBe(
+      false,
+    )
+  })
+
+  it('解析后拼在同一行的案例材料不会被塞进解析', () => {
+    const result = parseText(`1. 第一题（ ）
+A. 甲
+B. 乙
+答案：A
+解析：因为甲正确。【2025 不定项选择题】甲公司发生如下业务：（1）第一行。
+2. 第二题（ ）
+A. 甲
+B. 乙
+答案：B`)
+    expect(result.questions).toHaveLength(2)
+    expect(result.questions[0].explanation).not.toContain('不定项选择题')
+    expect(result.questions[0].issues.some((issue) => issue.message.includes('未单独识别'))).toBe(true)
+    expect(result.unparsed.some((line) => line.includes('不定项选择题'))).toBe(true)
+    expect(result.questions[1].content).toContain('第二题')
+  })
+
+  it('标点不同但题干相同的题目会被标记为重复', () => {
+    const result = parseText(`1. 同一道题？
+答案：A
+2. 同一道题！
+答案：A`)
+    expect(result.questions[1].duplicateOf).toBe(0)
   })
 })

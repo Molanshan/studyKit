@@ -1,18 +1,17 @@
 import type { Question, Tag } from '../types'
+import { matchesTypeFilter, viewKeyOf } from './constants'
 
 /**
  * 题目查询的纯函数层：不依赖 Dexie / React，便于单元测试和复用。
  * 页面只负责把用户输入转换成选项，筛选、排序、计数的逻辑集中在这里。
  */
 
-export const QUESTION_PAGE_SIZE = 60
-
 export type QuestionSort = 'new' | 'difficulty'
 
 export interface QuestionFilterOptions {
   /** 关键词，匹配题干、选项、答案和解析 */
   query?: string
-  /** 题目视图 key：single / multiple / judge / fill / short / term */
+  /** 题目视图 key：single / multiple / judge / fill / short / term；choice 同时匹配单选和多选 */
   type?: string
   /** 题集 id、'all' 或 'unset' */
   set?: string
@@ -21,12 +20,6 @@ export interface QuestionFilterOptions {
   favoriteOnly?: boolean
   /** 传入后只保留集合内的题目（用于错题筛选） */
   wrongIds?: ReadonlySet<string>
-}
-
-/** 选择题按单选/多选拆开，其余题型直接使用 type。 */
-export function viewKeyOf(question: Pick<Question, 'type' | 'multiple'>): string {
-  if (question.type !== 'choice') return question.type
-  return question.multiple ? 'multiple' : 'single'
 }
 
 function buildHaystack(question: Question): string {
@@ -85,7 +78,8 @@ export function filterQuestions(
     } else if (set && !question.setIds.includes(set)) {
       return false
     }
-    if (type && viewKeyOf(question) !== type) return false
+    // 题库分类里的「选择题」包含单选、多选和不定项，统一交给 matchesTypeFilter 判断。
+    if (type && !matchesTypeFilter(question, type)) return false
     if (tag && !question.tags.includes(tag)) return false
     if (options.favoriteOnly && !question.favorite) return false
     if (options.wrongIds && !options.wrongIds.has(question.id)) return false

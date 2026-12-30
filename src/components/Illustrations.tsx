@@ -28,51 +28,6 @@ export function DecoLeaf({ style }: { style?: CSSProperties }) {
   )
 }
 
-/** 旧版「还没有题目」插画：错落的两页纸 + 对勾 */
-export function DocIllustration({ style }: { style?: CSSProperties }) {
-  return (
-    <svg
-      style={style}
-      viewBox="0 0 120 120"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <rect
-        x="25"
-        y="30"
-        width="55"
-        height="70"
-        rx="4"
-        fill="#E8EEDC"
-        stroke="#7A9A64"
-        strokeWidth="2"
-      />
-      <rect
-        x="40"
-        y="25"
-        width="55"
-        height="70"
-        rx="4"
-        fill="#E8E2D8"
-        stroke="#A89A78"
-        strokeWidth="2"
-      />
-      <line x1="50" y1="40" x2="85" y2="40" stroke="#9A9D85" strokeWidth="2" strokeLinecap="round" />
-      <line x1="50" y1="50" x2="80" y2="50" stroke="#9A9D85" strokeWidth="2" strokeLinecap="round" />
-      <line x1="50" y1="60" x2="75" y2="60" stroke="#9A9D85" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="90" cy="30" r="8" fill="#D8CC92" stroke="#A8842E" strokeWidth="1.5" />
-      <path
-        d="M88 30l2 2 4-4"
-        stroke="#A8842E"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 /** 旧版考试完成插画：薄荷绿对勾圆 + 彩色纸屑。 */
 export function ResultIllustration({ style }: { style?: CSSProperties }) {
   return (
@@ -138,43 +93,6 @@ export function UploadIllustration({ style }: { style?: CSSProperties }) {
       />
       <circle cx="84" cy="18" r="7" fill="#F0E6D8" stroke="#D8A878" strokeWidth="2" />
       <path d="M84 14v8M80 18h8" stroke="#D8A878" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-export function EmptyQuestionIllustration({ style }: { style?: CSSProperties }) {
-  return (
-    <svg
-      style={style}
-      viewBox="0 0 120 120"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <rect
-        x="30"
-        y="45"
-        width="60"
-        height="50"
-        rx="6"
-        fill="#E8EEDC"
-        stroke="#7A9A64"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path d="M60 35v-10" stroke="#A89A78" strokeWidth="2" strokeLinecap="round" />
-      <path
-        d="M52 33l8-8 8 8"
-        stroke="#A89A78"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <line x1="42" y1="60" x2="78" y2="60" stroke="#9A9D85" strokeWidth="2" strokeLinecap="round" />
-      <line x1="42" y1="68" x2="70" y2="68" stroke="#9A9D85" strokeWidth="2" strokeLinecap="round" />
-      <line x1="42" y1="76" x2="65" y2="76" stroke="#9A9D85" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="85" cy="35" r="6" fill="#F0E6D8" stroke="#D8A878" strokeWidth="1.5" />
-      <path d="M85 32v6M82 35h6" stroke="#D8A878" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   )
 }

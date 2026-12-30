@@ -71,6 +71,7 @@ export function DebugParser() {
             questions: result.questions.map((question) => ({
               type: question.type,
               multiple: question.multiple,
+              indeterminate: question.indeterminate,
               content: question.content,
               options: question.options,
               answer: question.answer,
@@ -226,7 +227,11 @@ export function DebugParser() {
               <div className="card" key={`${question.line}_${index}`} style={{ padding: 16 }}>
                 <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
                   <span className="badge">{index + 1}</span>
-                  <TypeBadge type={question.type} multiple={question.multiple} />
+                  <TypeBadge
+                    type={question.type}
+                    multiple={question.multiple}
+                    indeterminate={question.indeterminate}
+                  />
                   <span className="tiny">第 {question.line} 行</span>
                   <span
                     className="badge"
